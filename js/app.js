@@ -958,10 +958,20 @@ function abaPerfil(el) {
   };
 }
 
+// Fala com a coordenação: se houver mais de um contato, a pessoa escolhe com quem
 function pedirAoCoordenador(msg) {
-  const n = UI.soNumeros(estado.config?.whatsapp_coordenador);
-  if (!n) return UI.aviso("O WhatsApp do coordenador ainda não foi cadastrado.", "erro");
-  window.open(`https://wa.me/${n}?text=${encodeURIComponent(msg)}`, "_blank");
+  const cfg = estado.config || {};
+  const contatos = (Array.isArray(cfg.contatos) && cfg.contatos.length ? cfg.contatos
+    : cfg.whatsapp_coordenador ? [{ nome: "Coordenação", telefone: cfg.whatsapp_coordenador }] : [])
+    .filter((k) => UI.soNumeros(k.telefone));
+  const abrir = (k) => window.open(`https://wa.me/${UI.soNumeros(k.telefone)}?text=${encodeURIComponent(msg)}`, "_blank");
+  if (!contatos.length) return UI.aviso("A coordenação ainda não cadastrou os contatos.", "erro");
+  if (contatos.length === 1) return abrir(contatos[0]);
+  UI.folha(`<h3>Falar com a coordenação 💬</h3><p class="sub">Escolha com quem você quer falar. A mensagem já vai pronta.</p>
+    <div class="opcoes">${contatos.map((k, i) => `<button class="opcao" data-k="${i}"><span class="ico">${UI.iniciais(k.nome)}</span>
+      <span style="flex:1"><b>${esc(k.nome)}</b><small>${esc(UI.telefoneBonito(k.telefone))}</small></span><span style="color:var(--verde);font-weight:800">WhatsApp ›</span></button>`).join("")}</div>`, {
+    aoAbrir: (f, fechar) => $$("[data-k]", f).forEach((b) => (b.onclick = () => { fechar(); abrir(contatos[+b.dataset.k]); }))
+  });
 }
 
 /* ---------- Foto ---------- */

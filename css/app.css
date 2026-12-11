@@ -584,3 +584,4 @@ a { color: var(--azul-700); }
 .quem-pediu .avatar { width: 60px; height: 60px; font-size: 22px; background-color: var(--azul-100); color: var(--azul-800); box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--ouro-100); }
 .troca-alerta .avatar.sm, .troca-pend .avatar.sm { flex-shrink: 0; }
 .troca-pend .avatar.sm { width: 30px; height: 30px; font-size: 12px; }
+.opcao small { white-space: nowrap; }

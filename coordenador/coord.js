@@ -806,15 +806,22 @@ async function secConfig(el) {
         </div>
         <div class="campo"><label>Nome da paróquia</label><div class="entrada-campo"><input id="c-paroquia" value="${esc(c.paroquia_nome || "Paróquia Nossa Senhora do Rosário")}" maxlength="80"></div></div>
       </div>
-      <div class="cartao"><h3>💬 Contatos e regras</h3>
-        <div class="campo"><label>Link do grupo do WhatsApp</label><div class="entrada-campo"><input id="c-grupo" value="${esc(c.link_grupo || "")}" placeholder="https://chat.whatsapp.com/..."></div></div>
-        <div class="campo"><label>WhatsApp do coordenador</label><div class="entrada-campo"><span class="prefixo">+55</span><input id="c-wpp" type="tel" inputmode="numeric" value="${esc(c.whatsapp_coordenador ? UI.formatarTelefone(String(c.whatsapp_coordenador).replace(/^55/, "")) : "")}" placeholder="(87) 9 9999-9999"></div>
-          <p class="dica" data-fixa="1">Recebe os pedidos de correção e de senha dos membros.</p></div>
-        <div class="linha-2">
-          <div class="campo"><label>Máx. de vezes por mês</label><div class="entrada-campo"><input id="c-lim" type="number" min="1" max="10" inputmode="numeric" value="${c.limite_mensal || 2}"></div></div>
-          <div class="campo"><label>Duração padrão (min)</label><div class="entrada-campo"><input id="c-dur" type="number" min="30" max="300" step="15" inputmode="numeric" value="${c.duracao_padrao_min || 90}"></div></div>
-        </div>
-        <p class="dica" style="margin:-4px 4px 0">A duração é usada quando a missa não tem término (para mudar a data e liberar a presença).</p>
+      <div class="cartao"><h3>💬 Contatos</h3>
+        <div class="campo"><label>Link do grupo do WhatsApp</label><div class="entrada-campo"><input id="c-grupo" value="${esc(c.link_grupo || "")}" placeholder="https://chat.whatsapp.com/..."></div>
+          <p class="dica" data-fixa="1">Aparece para os membros no botão "Grupo da Pastoral".</p></div>
+        <label style="display:block;font-weight:600;font-size:13px;color:var(--texto-2);margin:0 0 6px 4px">Contatos da coordenação</label>
+        <div id="contatos"></div>
+        <button class="btn btn-claro btn-bloco btn-sm" id="add-contato" type="button">+ Adicionar contato</button>
+        <p class="dica" style="margin:8px 4px 0">Quando o membro pede ajuda (corrigir nome/telefone, esqueceu a senha), ele escolhe com quem falar nessa lista.</p>
+      </div>
+      <div class="cartao regras"><h3>📏 Regras do gerador de escala</h3>
+        <p class="dica" style="margin:-6px 4px 14px">Esses números só mudam como a <b>escala</b> é montada. Não têm nada a ver com os contatos.</p>
+        <div class="campo"><label>Quantas vezes cada pessoa serve por mês (no máximo)</label>
+          <div class="entrada-campo"><input id="c-lim" type="number" min="1" max="10" inputmode="numeric" value="${c.limite_mensal || 2}"><span class="prefixo">vezes</span></div>
+          <div class="exemplo">💡 <b>Exemplo:</b> com <b>2</b>, ao gerar a escala, ninguém (pessoa ou casal) é escalado mais de 2 vezes no mesmo mês. Assim o serviço é dividido entre todos. Só passa disso se faltar gente, e o sistema avisa. <b>Recomendado: 2 ou 3.</b></div></div>
+        <div class="campo"><label>Quanto tempo dura a missa (quando não tem horário de término)</label>
+          <div class="entrada-campo"><input id="c-dur" type="number" min="30" max="300" step="15" inputmode="numeric" value="${c.duracao_padrao_min || 90}"><span class="prefixo">minutos</span></div>
+          <div class="exemplo">💡 <b>Exemplo:</b> missa às 19h com <b>60</b> minutos → o app entende que ela acaba às 20h. Nessa hora: o dia vai para "Já passaram", libera o "Você foi?" e a próxima data daquela igreja avança. Missas com término cadastrado usam o próprio término.</div></div>
       </div>
     </div>
     <button class="btn btn-primario btn-bloco" id="salvar" style="margin-bottom:14px">Salvar configurações</button>
@@ -839,21 +846,45 @@ async function secConfig(el) {
     </div>
   </div>`;
 
-  UI.mascaraTelefone($("#c-wpp", el));
+  // ----- Lista de contatos da coordenação -----
+  let contatos = Array.isArray(c.contatos) && c.contatos.length ? c.contatos.map((x) => ({ ...x }))
+    : c.whatsapp_coordenador ? [{ nome: "Coordenação", telefone: c.whatsapp_coordenador }] : [];
+  const desenharContatos = () => {
+    $("#contatos", el).innerHTML = contatos.map((k, i) => `<div class="contato-linha">
+      <div class="entrada-campo"><input data-i="${i}" data-c="nome" value="${esc(k.nome || "")}" placeholder="Nome" maxlength="30"></div>
+      <div class="entrada-campo"><span class="prefixo">+55</span><input data-i="${i}" data-c="telefone" type="tel" inputmode="numeric" value="${esc(k.telefone ? UI.formatarTelefone(String(k.telefone).replace(/^55/, "")) : "")}" placeholder="(87) 9 9999-9999"></div>
+      <button class="icone-btn perigo" data-del="${i}" type="button" title="Remover">🗑️</button></div>`).join("")
+      || `<p class="dica" style="margin:0 4px 10px">Nenhum contato ainda.</p>`;
+    $$("#contatos input", el).forEach((inp) => {
+      if (inp.dataset.c === "telefone") UI.mascaraTelefone(inp);
+      inp.addEventListener("input", () => (contatos[+inp.dataset.i][inp.dataset.c] = inp.value));
+    });
+    $$("#contatos [data-del]", el).forEach((b) => (b.onclick = () => { contatos.splice(+b.dataset.del, 1); desenharContatos(); }));
+  };
+  desenharContatos();
+  $("#add-contato", el).onclick = () => { contatos.push({ nome: "", telefone: "" }); desenharContatos(); $$("#contatos input[data-c='nome']", el).pop()?.focus(); };
+
   $("#salvar", el).onclick = () => UI.carregando($("#salvar", el), async () => {
-    const wpp = UI.soNumeros($("#c-wpp", el).value);
-    if (wpp && !UI.telefoneValido(wpp)) return UI.aviso("WhatsApp do coordenador inválido.", "erro");
+    const lista = [];
+    for (const k of contatos) {
+      const nome = (k.nome || "").trim(), tel = UI.soNumeros(String(k.telefone || "")).replace(/^55(?=\d{11}$)/, "");
+      if (!nome && !tel) continue;
+      if (!nome) return UI.aviso("Coloque o nome de cada contato.", "erro");
+      if (!UI.telefoneValido(tel)) return UI.aviso(`Telefone de ${nome} inválido.`, "erro");
+      lista.push({ nome, telefone: "55" + tel });
+    }
+    const wpp = lista[0] ? lista[0].telefone.slice(2) : "";
     const grupo = $("#c-grupo", el).value.trim();
     if (grupo && !/^https?:\/\//.test(grupo)) return UI.aviso("O link do grupo precisa começar com https://", "erro");
     const dados = {
       nome_sistema: $("#c-nome", el).value.trim() || "Pastoral da Acolhida", subtitulo: $("#c-sub", el).value.trim() || null,
       frase_rodape: $("#c-frase", el).value.trim() || null,
-      paroquia_nome: $("#c-paroquia", el).value.trim() || "Paróquia Nossa Senhora do Rosário", link_grupo: grupo || null, whatsapp_coordenador: wpp ? "55" + wpp : null,
+      paroquia_nome: $("#c-paroquia", el).value.trim() || "Paróquia Nossa Senhora do Rosário", link_grupo: grupo || null, whatsapp_coordenador: wpp ? "55" + wpp : null, contatos: lista,
       limite_mensal: Math.max(1, parseInt($("#c-lim", el).value, 10) || 2), duracao_padrao_min: Math.max(30, parseInt($("#c-dur", el).value, 10) || 90),
       atualizado_em: new Date().toISOString()
     };
     try { await q(sb.from("config").update(dados).eq("id", 1)); registrar("Configurações alteradas"); UI.aviso("Configurações salvas!", "ok"); await carregar(); abrirPainel(); }
-    catch (e) { UI.aviso(/paroquia/.test(e.message) ? "Rode o arquivo banco/etapa4c_paroquia.sql no Supabase primeiro." : e.message, "erro"); }
+    catch (e) { UI.aviso(/contatos/.test(e.message) ? "Rode o arquivo banco/etapa7b_contatos.sql no Supabase primeiro." : /paroquia/.test(e.message) ? "Rode o arquivo banco/etapa4c_paroquia.sql no Supabase primeiro." : e.message, "erro"); }
   });
   $("#trocar-logo", el).onclick = async () => {
     const arq = await UI.escolherFoto(false); if (!arq) return;

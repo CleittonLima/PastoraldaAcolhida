@@ -462,5 +462,20 @@ grant execute on function public.aceitar_troca(uuid, uuid) to authenticated;
 grant execute on function public.marcar_nao_posso(uuid, boolean) to authenticated;
 notify pgrst, 'reload schema';
 
+
+-- >>>>>>>>>> etapa7b_contatos.sql <<<<<<<<<<
+-- =====================================================================
+--  AJUSTE — Vários contatos da coordenação (nome + WhatsApp)
+--  Cole no SQL Editor do Supabase e clique em Run (pode rodar de novo).
+-- =====================================================================
+alter table public.config add column if not exists contatos jsonb not null default '[]'::jsonb;
+
+-- O número que já estava cadastrado vira o primeiro contato da lista
+update public.config
+   set contatos = jsonb_build_array(jsonb_build_object('nome', 'Coordenação', 'telefone', whatsapp_coordenador))
+ where whatsapp_coordenador is not null and contatos = '[]'::jsonb;
+
+notify pgrst, 'reload schema';
+
 -- Avisa o Supabase para enxergar as funções novas na hora
 notify pgrst, 'reload schema';

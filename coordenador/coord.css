@@ -132,3 +132,9 @@ select.sel { appearance: none; -webkit-appearance: none; background: transparent
 .linha-ass .num.verde { color: var(--verde); } .linha-ass .num.vinho { color: var(--vinho); }
 .linha-ass.atencao { background: #fff6d8; box-shadow: inset 4px 0 0 var(--ouro); }
 .linha-ass.urgente { background: #fde4e7; box-shadow: inset 4px 0 0 var(--vinho); }
+.contato-linha { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) 38px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.contato-linha .entrada-campo { min-height: 46px; }
+.contato-linha .entrada-campo input { min-height: 44px; width: 100%; }
+@media (max-width: 480px) { .contato-linha { grid-template-columns: minmax(0, 1fr) 38px; } .contato-linha .entrada-campo:nth-child(2) { grid-column: 1; } .contato-linha .icone-btn { grid-row: 1 / span 2; grid-column: 2; } }
+.regras { border-top: 4px solid var(--azul-500); }
+.exemplo { margin: 8px 2px 0; padding: 10px 12px; border-radius: 12px; background: var(--azul-50); color: var(--azul-900); font-size: 13px; line-height: 1.45; }
