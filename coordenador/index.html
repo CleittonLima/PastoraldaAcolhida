@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#13275e">
+  <meta name="robots" content="noindex">
+  <title>Coordenação — Acolhida</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="../icons/favicon.png">
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/app.css">
+  <link rel="stylesheet" href="coord.css">
+</head>
+<body class="coord">
+  <div class="splash"><img src="../icons/brasao.png" alt=""><p>Coordenação</p></div>
+  <div id="raiz"></div>
+  <script src="../vendor/supabase.js"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/ui.js"></script>
+  <script>
+    window.ACOLHIDA_SESSAO = "acolhida-coord-sessao";   /* sessão separada do app do membro */
+    window.ACOLHIDA_RECUPERACAO = /type=recovery/.test(location.hash + location.search);   /* veio do e-mail "esqueci a senha" */
+    window.ACOLHIDA_ERRO_LINK = /error_description=([^&]+)/.exec(location.hash) ? decodeURIComponent(/error_description=([^&]+)/.exec(location.hash)[1].replace(/\+/g, " ")) : "";
+  </script>
+  <script src="../js/api.js"></script>
+  <script src="../js/gerador.js"></script>
+  <script src="../js/brasao64.js"></script>
+  <script src="../js/pdf.js"></script>
+  <script src="escala.js"></script>
+  <script src="coord.js"></script>
+</body>
+</html>

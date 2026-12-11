@@ -1,0 +1,308 @@
+/* =====================================================================
+   UI — funções visuais reutilizadas em todo o app
+   (avisos, folhas, painéis, máscara de telefone, PIN, foto, datas)
+   ===================================================================== */
+const UI = (() => {
+  const $  = (sel, el = document) => el.querySelector(sel);
+  const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+
+  // Escapa texto antes de colocar no HTML (evita quebrar a tela com < ou ")
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  const iniciais = (nome) => String(nome || "?").trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
+
+  // ---------- Avisos rápidos (toast) ----------
+  function aviso(msg, tipo = "") {
+    let box = $(".toasts");
+    if (!box) { box = document.createElement("div"); box.className = "toasts"; document.body.append(box); }
+    const t = document.createElement("div");
+    t.className = `toast ${tipo}`;
+    t.innerHTML = `<span>${tipo === "ok" ? "✓" : tipo === "erro" ? "!" : "•"}</span><span>${esc(msg)}</span>`;
+    box.append(t);
+    setTimeout(() => { t.classList.add("sai"); setTimeout(() => t.remove(), 300); }, 3200);
+  }
+
+  // ---------- Onda ao tocar nos botões ----------
+  document.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest(".btn");
+    if (!b) return;
+    const r = b.getBoundingClientRect();
+    const s = Math.max(r.width, r.height);
+    const o = document.createElement("span");
+    o.className = "onda";
+    o.style.cssText = `width:${s}px;height:${s}px;left:${e.clientX - r.left - s / 2}px;top:${e.clientY - r.top - s / 2}px`;
+    b.append(o);
+    setTimeout(() => o.remove(), 600);
+  });
+
+  // Botão em modo "carregando"
+  async function carregando(btn, fn) {
+    const html = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="giro"></span>`;
+    try { return await fn(); }
+    finally { btn.disabled = false; btn.innerHTML = html; }
+  }
+
+  // ---------- Folha de baixo (modal) ----------
+  function folha(html, { aoAbrir } = {}) {
+    const fundo = document.createElement("div");
+    fundo.className = "fundo-modal";
+    const f = document.createElement("div");
+    f.className = "folha";
+    f.innerHTML = html;
+    document.body.append(fundo, f);
+    requestAnimationFrame(() => { fundo.classList.add("on"); f.classList.add("on"); });
+    const fechar = () => {
+      fundo.classList.remove("on"); f.classList.remove("on");
+      setTimeout(() => { fundo.remove(); f.remove(); }, 400);
+    };
+    fundo.onclick = fechar;
+    f.addEventListener("click", (e) => { if (e.target.closest("[data-fechar]")) fechar(); });
+    aoAbrir && aoAbrir(f, fechar);
+    return { el: f, fechar };
+  }
+
+  // Confirmação simples
+  function confirmar(titulo, texto, rotulo = "Confirmar", classe = "btn-primario") {
+    return new Promise((res) => {
+      folha(`<h3>${esc(titulo)}</h3><p class="sub">${esc(texto)}</p>
+        <div class="acoes"><button class="btn btn-claro" data-fechar data-r="0">Cancelar</button>
+        <button class="btn ${classe}" data-fechar data-r="1">${esc(rotulo)}</button></div>`, {
+        aoAbrir: (f) => f.addEventListener("click", (e) => {
+          const b = e.target.closest("[data-r]");
+          if (b) res(b.dataset.r === "1");
+        })
+      });
+    });
+  }
+
+  // ---------- Painel deslizante (subtela) ----------
+  function painel(titulo, html, aoAbrir) {
+    const p = document.createElement("div");
+    p.className = "painel";
+    p.innerHTML = `<div class="topo"><button class="voltar" aria-label="Voltar">${ICONES.voltar}</button>
+      <div class="titulos"><h2>${esc(titulo)}</h2></div><span class="salvo">Salvo ✓</span></div>
+      <div class="conteudo">${html}</div>`;
+    document.body.append(p);
+    requestAnimationFrame(() => p.classList.add("aberto"));
+    p.addEventListener("transitionend", () => { p.style.transform = "none"; }, { once: true });
+    const fechar = () => { p.classList.remove("aberto"); setTimeout(() => p.remove(), 400); history.state?.painel && history.back(); };
+    $(".voltar", p).onclick = fechar;
+    history.pushState({ painel: true }, "");
+    const aoVoltar = () => { p.classList.remove("aberto"); setTimeout(() => p.remove(), 400); window.removeEventListener("popstate", aoVoltar); };
+    window.addEventListener("popstate", aoVoltar);
+    const salvo = () => { const s = $(".salvo", p); s.classList.add("on"); clearTimeout(s._t); s._t = setTimeout(() => s.classList.remove("on"), 1600); };
+    aoAbrir && aoAbrir(p, { fechar, salvo });
+    return p;
+  }
+
+  // ---------- Telefone ----------
+  // Guarda só números: 55 + DDD + 9 dígitos  →  5587999999999
+  const soNumeros = (s) => String(s || "").replace(/\D/g, "");
+  function formatarTelefone(dig) {
+    // recebe "87999999999" (DDD + número) e devolve "(87) 9 9999-9999"
+    const d = soNumeros(dig).slice(0, 11);
+    let r = "";
+    if (d.length > 0) r = "(" + d.slice(0, 2);
+    if (d.length >= 2) r += ") ";
+    if (d.length > 2) r += d.slice(2, 3);
+    if (d.length > 3) r += " " + d.slice(3, 7);
+    if (d.length > 7) r += "-" + d.slice(7, 11);
+    return r;
+  }
+  function telefoneBonito(completo) {
+    const d = soNumeros(completo);
+    return "+55 " + formatarTelefone(d.startsWith("55") ? d.slice(2) : d);
+  }
+  function mascaraTelefone(input) {
+    input.addEventListener("input", () => {
+      const pos = input.value.length;
+      input.value = formatarTelefone(input.value);
+      if (pos >= input.value.length) input.setSelectionRange(input.value.length, input.value.length);
+    });
+  }
+  // ---------- Hora (HH:MM, 24h) ----------
+  function mascaraHora(input) {
+    input.addEventListener("input", () => {
+      let d = soNumeros(input.value).slice(0, 4);
+      input.value = d.length > 2 ? d.slice(0, 2) + ":" + d.slice(2) : d;
+    });
+    input.addEventListener("blur", () => {           // "7" vira "07:00", "730" vira "07:30"
+      const d = soNumeros(input.value);
+      if (!d) return;
+      const v = d.length <= 2 ? d.padStart(2, "0") + "00" : d.length === 3 ? "0" + d : d.slice(0, 4);
+      input.value = v.slice(0, 2) + ":" + v.slice(2);
+    });
+  }
+  // devolve "HH:MM" válida, "" se vazio, ou null se inválida
+  function lerHora(v) {
+    const d = soNumeros(v);
+    if (!d) return "";
+    const s = d.length <= 2 ? d.padStart(2, "0") + "00" : d.length === 3 ? "0" + d : d.slice(0, 4);
+    const h = +s.slice(0, 2), m = +s.slice(2);
+    return h < 24 && m < 60 ? `${s.slice(0, 2)}:${s.slice(2)}` : null;
+  }
+
+  const telefoneValido = (v) => soNumeros(v).length === 11 && soNumeros(v)[2] === "9";
+
+  // ---------- PIN de 6 dígitos ----------
+  function pin(container) {
+    container.innerHTML = Array.from({ length: 6 }, (_, i) =>
+      `<input type="password" inputmode="numeric" maxlength="1" autocomplete="off" aria-label="Dígito ${i + 1}">`).join("");
+    const ins = $$("input", container);
+    ins.forEach((inp, i) => {
+      inp.addEventListener("input", () => {
+        inp.value = inp.value.replace(/\D/g, "").slice(-1);
+        inp.classList.toggle("cheio", !!inp.value);
+        if (inp.value && ins[i + 1]) ins[i + 1].focus();
+        container.dispatchEvent(new Event("mudou"));
+      });
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "Backspace" && !inp.value && ins[i - 1]) { ins[i - 1].focus(); ins[i - 1].value = ""; ins[i - 1].classList.remove("cheio"); }
+      });
+      inp.addEventListener("paste", (e) => {
+        const t = (e.clipboardData.getData("text") || "").replace(/\D/g, "").slice(0, 6);
+        if (!t) return;
+        e.preventDefault();
+        ins.forEach((x, j) => { x.value = t[j] || ""; x.classList.toggle("cheio", !!x.value); });
+        ins[Math.min(t.length, 5)].focus();
+        container.dispatchEvent(new Event("mudou"));
+      });
+    });
+    return {
+      valor: () => ins.map((x) => x.value).join(""),
+      limpar: () => { ins.forEach((x) => { x.value = ""; x.classList.remove("cheio"); }); ins[0].focus(); },
+      focar: () => ins[0].focus()
+    };
+  }
+
+  // ---------- Foto: recorta quadrada e converte para WebP ----------
+  function escolherFoto(usarCamera) {
+    return new Promise((res) => {
+      const inp = document.createElement("input");
+      inp.type = "file";
+      inp.accept = "image/*";
+      if (usarCamera) inp.capture = "user";
+      inp.onchange = () => res(inp.files[0] || null);
+      inp.click();
+    });
+  }
+  async function fotoParaWebp(arquivo, tamanho = 480, qualidade = 0.82, quadrada = true) {
+    const url = URL.createObjectURL(arquivo);
+    try {
+      const img = await new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = erro; i.src = url; });
+      const c = document.createElement("canvas");
+      const ctx = c.getContext("2d");
+      if (quadrada) {
+        const lado = Math.min(img.naturalWidth, img.naturalHeight);
+        const sx = (img.naturalWidth - lado) / 2, sy = (img.naturalHeight - lado) / 2;
+        c.width = c.height = tamanho;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(img, sx, sy, lado, lado, 0, 0, tamanho, tamanho);
+      } else {
+        // sem recorte (logo): mantém proporção e transparência
+        const esc = Math.min(1, tamanho / Math.max(img.naturalWidth, img.naturalHeight));
+        c.width = Math.round(img.naturalWidth * esc); c.height = Math.round(img.naturalHeight * esc);
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+      }
+      let blob = await new Promise((ok) => c.toBlob(ok, "image/webp", qualidade));
+      // iPhones antigos não geram WebP: usa JPEG no lugar
+      if (!blob || blob.type !== "image/webp") blob = await new Promise((ok) => c.toBlob(ok, quadrada ? "image/jpeg" : "image/png", 0.85));
+      return blob;
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  // ---------- Datas ----------
+  const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+  const DIAS_CURTOS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+  const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  const MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  const hora = (t) => { const [h, m] = String(t).split(":"); return m === "00" ? `${+h}h` : `${+h}h${m}`; };
+  const isoData = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  function quando(d) {
+    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    const dia = new Date(d); dia.setHours(0, 0, 0, 0);
+    const dif = Math.round((dia - hoje) / 864e5);
+    if (dif === 0) return "Hoje";
+    if (dif === 1) return "Amanhã";
+    if (dif < 7) return DIAS[d.getDay()];
+    return `${DIAS_CURTOS[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}`;
+  }
+
+  // ---------- Repetição dos horários ----------
+  // h.semanas vazio = toda semana; [1] = 1ª do mês; [2,4] = 2ª e 4ª; [-1] = última
+  const ORDINAIS = { 1: "1ª", 2: "2ª", 3: "3ª", 4: "4ª", 5: "5ª", "-1": "Última" };
+  const semanaDoMes = (d) => Math.ceil(d.getDate() / 7);
+  const ultimaDoMes = (d) => { const x = new Date(d); x.setDate(d.getDate() + 7); return x.getMonth() !== d.getMonth(); };
+  function horarioNoDia(h, d) {
+    if (d.getDay() !== h.dia_semana) return false;
+    const s = h.semanas;
+    if (!s || !s.length) return true;
+    return s.includes(semanaDoMes(d)) || (s.includes(-1) && ultimaDoMes(d));
+  }
+  // "Domingo" · "1ª Sexta do mês" · "2ª e 4ª Quinta do mês"  (curto: "Dom" · "1ª Sex")
+  function descreverDia(h, curto = false) {
+    const dia = (curto ? DIAS_CURTOS : DIAS)[h.dia_semana];
+    const s = (h.semanas || []).slice().sort((a, b) => (a === -1 ? 9 : a) - (b === -1 ? 9 : b));
+    if (!s.length) return dia;
+    const ords = s.map((n) => ORDINAIS[n]);
+    const lista = ords.length > 1 ? ords.slice(0, -1).join(", ") + " e " + ords[ords.length - 1] : ords[0];
+    return curto ? `${lista} ${dia}` : `${lista} ${dia.toLowerCase()} do mês`.replace(/^Última/, "Última");
+  }
+  const descreverHorario = (h, curto = false) => `${descreverDia(h, curto)} · ${hora(h.hora_inicio)}`;
+
+  // Próxima ocorrência de cada horário fixo (a data anda sozinha quando a missa acaba) + eventos
+  function proximas({ igrejas = [], excecoes = [], eventos = [], duracaoMin = 90, qtd = 6 }) {
+    const agora = new Date();
+    const duracao = duracaoMin * 60000;
+    const exc = new Set(excecoes.map((x) => `${x.horario_id}|${x.data}`));
+    const lista = [];
+    for (const ig of igrejas) {
+      if (!ig.ativa) continue;
+      for (const h of ig.horarios || []) {
+        if (!h.ativo) continue;
+        for (let i = 0; i < 70; i++) {   // até 10 semanas (cobre missas mensais)
+          const d = new Date(agora); d.setDate(d.getDate() + i);
+          if (!horarioNoDia(h, d)) continue;
+          const [hh, mm] = h.hora_inicio.split(":");
+          const ini = new Date(d); ini.setHours(+hh, +mm, 0, 0);
+          let fim = new Date(ini.getTime() + duracao);
+          if (h.hora_fim) { const [fh, fm] = h.hora_fim.split(":"); fim = new Date(d); fim.setHours(+fh, +fm, 0, 0); if (fim < ini) fim.setDate(fim.getDate() + 1); }
+          if (fim <= agora) continue;
+          if (exc.has(`${h.id}|${isoData(d)}`)) continue;
+          lista.push({ inicio: ini, fim, titulo: ig.nome, igreja: ig, horario: h });
+          break;
+        }
+      }
+    }
+    for (const ev of eventos) {
+      const [hh, mm] = ev.hora_inicio.split(":");
+      const ini = new Date(ev.data + "T00:00:00"); ini.setHours(+hh, +mm, 0, 0);
+      let fim = new Date(ini.getTime() + duracao);
+      if (ev.hora_fim) { const [fh, fm] = ev.hora_fim.split(":"); fim = new Date(ini); fim.setHours(+fh, +fm, 0, 0); }
+      if (fim <= agora) continue;
+      const ig = ev.igrejas || igrejas.find((i) => i.id === ev.igreja_id);
+      lista.push({ inicio: ini, fim, titulo: ev.titulo, evento: ev,
+        igreja: ig ? { nome: ig.nome, maps_url: ev.maps_url || ig.maps_url } : { nome: ev.local, maps_url: ev.maps_url } });
+    }
+    return lista.sort((a, b) => a.inicio - b.inicio).slice(0, qtd);
+  }
+
+  return { proximas, horarioNoDia, descreverDia, descreverHorario, ORDINAIS, $, $$, esc, iniciais, aviso, carregando, folha, confirmar, painel,
+    soNumeros, mascaraHora, lerHora, formatarTelefone, telefoneBonito, mascaraTelefone, telefoneValido,
+    pin, escolherFoto, fotoParaWebp, DIAS, DIAS_CURTOS, MESES, MESES_CURTOS, hora, isoData, quando };
+})();
+
+/* Ícones (SVG simples, sem bibliotecas) */
+const ICONES = {
+  inicio:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg>`,
+  escala:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 3v3M16 3v3"/><path d="m9 15 2 2 4-4"/></svg>`,
+  igrejas: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M10 4h4"/><path d="M6 21V11l6-5 6 5v10"/><path d="M3 21h18"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/></svg>`,
+  perfil:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>`,
+  voltar:  `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>`,
+  seta:    `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`,
+  olho:    `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  sair:    `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>`
+};

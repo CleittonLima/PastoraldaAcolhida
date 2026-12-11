@@ -1,0 +1,134 @@
+/* =====================================================================
+   ÁREA DO COORDENADOR — complementos do css/app.css
+   ===================================================================== */
+.coord .nav { display: none; }
+.lateral {
+  position: fixed; top: 0; bottom: 0; left: 0; width: 270px; z-index: 55;
+  background: linear-gradient(175deg, var(--azul-900), var(--azul-800));
+  color: #fff; padding: calc(env(safe-area-inset-top) + 22px) 14px 20px;
+  display: flex; flex-direction: column; gap: 4px;
+  transform: translateX(-100%); transition: transform .35s var(--ease);
+}
+.lateral.aberta { transform: none; box-shadow: var(--sombra-lg); }
+.lateral .marca { display: flex; align-items: center; gap: 10px; padding: 0 8px 18px; border-bottom: 1px solid rgba(255,255,255,.12); margin-bottom: 10px; }
+.lateral .marca img { width: 40px; height: 40px; object-fit: contain; }
+.lateral .marca b { display: block; font-size: 15px; }
+.lateral .marca small { opacity: .7; font-size: 12px; }
+.lateral button.menu-item {
+  display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; color: rgba(255,255,255,.78);
+  padding: 12px 14px; border-radius: 12px; font-weight: 600; font-size: 14px; cursor: pointer; text-align: left; transition: all .2s var(--ease);
+}
+.lateral button.menu-item .i { font-size: 18px; width: 24px; text-align: center; }
+.lateral button.menu-item:hover { background: rgba(255,255,255,.08); color: #fff; }
+.lateral button.menu-item.ativo { background: rgba(255,255,255,.14); color: #fff; box-shadow: inset 3px 0 0 var(--ouro); }
+.lateral .rodape-lateral { margin-top: auto; border-top: 1px solid rgba(255,255,255,.12); padding-top: 12px; }
+.lateral .quem { font-size: 12px; opacity: .75; padding: 0 14px 8px; }
+.cortina { position: fixed; inset: 0; z-index: 54; background: rgba(15,23,42,.45); opacity: 0; pointer-events: none; transition: opacity .3s; }
+.cortina.on { opacity: 1; pointer-events: auto; }
+.hamburguer { border: 0; background: var(--cartao); width: 42px; height: 42px; border-radius: 12px; cursor: pointer; display: grid; place-items: center; box-shadow: var(--sombra); font-size: 20px; }
+.coord .app { padding-bottom: 30px; }
+.coord .conteudo { max-width: 980px; }
+
+/* Números do painel */
+.numeros { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 14px; }
+.numero { background: var(--cartao); border-radius: var(--raio); padding: 16px; box-shadow: var(--sombra); position: relative; overflow: hidden; }
+.numero b { display: block; font-size: 28px; font-weight: 800; line-height: 1.1; color: var(--azul-800); }
+.numero small { color: var(--texto-2); font-weight: 600; }
+.numero .i { position: absolute; right: 12px; top: 12px; font-size: 22px; opacity: .9; }
+.numero.ouro b { color: #9a7300; } .numero.vinho b { color: var(--vinho); } .numero.verde b { color: var(--verde); }
+
+/* Barra de ferramentas (busca + botão) */
+.ferramentas { display: flex; gap: 10px; margin-bottom: 12px; align-items: center; }
+.ferramentas .entrada-campo { flex: 1; min-height: 46px; min-width: 0; }
+.ferramentas .entrada-campo input { min-height: 44px; }
+.filtros { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; scrollbar-width: none; }
+.filtros::-webkit-scrollbar { display: none; }
+.filtros .tag { white-space: nowrap; padding: 7px 12px; }
+.filtros .tag small { opacity: .7; margin-left: 4px; }
+
+/* Lista de membros */
+.lista-membros { display: grid; gap: 10px; }
+.membro-card {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 0; cursor: pointer;
+  background: var(--cartao); border-radius: 16px; padding: 12px 14px; box-shadow: var(--sombra); transition: transform .15s var(--ease);
+}
+.membro-card:active { transform: scale(.985); }
+.membro-card .txt { flex: 1; min-width: 0; }
+.membro-card .txt b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.membro-card .txt small { color: var(--texto-2); }
+.membro-card .chips { margin-top: 4px; }
+.membro-card.inativo { opacity: .6; }
+
+/* Formulário em grade */
+.linha-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.linha-2 .campo { margin-bottom: 12px; }
+select.sel { appearance: none; -webkit-appearance: none; background: transparent; }
+
+/* Horários dentro da igreja */
+.hor-item { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px dashed var(--borda); }
+.hor-item:last-child { border-bottom: 0; }
+.hor-item .txt { flex: 1; }
+.hor-item .txt b { display: block; }
+.hor-item .txt small { color: var(--texto-2); }
+.icone-btn { border: 0; background: var(--azul-50); width: 38px; height: 38px; border-radius: 11px; cursor: pointer; font-size: 16px; display: grid; place-items: center; flex-shrink: 0; }
+.icone-btn.perigo { background: var(--vinho-100); }
+
+/* Histórico */
+.hist-dia { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--texto-2); margin: 16px 4px 8px; }
+.hist { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--borda); }
+.hist:last-child { border-bottom: 0; }
+.hist .bola { width: 34px; height: 34px; border-radius: 50%; background: var(--azul-50); display: grid; place-items: center; flex-shrink: 0; font-size: 15px; }
+.hist .txt { flex: 1; min-width: 0; }
+.hist .txt small { color: var(--texto-2); }
+
+/* Logo nas configurações */
+.logo-previa { width: 110px; height: 110px; border-radius: 22px; background: var(--azul-50) center/contain no-repeat; margin: 0 auto 12px; border: 1.5px dashed var(--borda); }
+
+/* Escolha do nome do coordenador */
+.nomes { display: grid; gap: 10px; }
+
+@media (min-width: 900px) {
+  .lateral { transform: none; }
+  .cortina, .hamburguer { display: none; }
+  .coord .app { padding-left: 270px; }
+  .numeros { grid-template-columns: repeat(4, 1fr); }
+  .lista-membros { grid-template-columns: 1fr 1fr; }
+  .grade-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+}
+.ferramentas .btn { white-space: nowrap; flex-shrink: 0; }
+
+/* Seletor "Toda semana / Algumas no mês" */
+.seg button.on[data-r] { background: var(--azul-700); color: #fff; box-shadow: 0 2px 6px rgba(30,58,138,.25); }
+/* Dois campos lado a lado nunca passam da tela */
+.linha-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.linha-2 > * { min-width: 0; }
+.linha-2 .entrada-campo input { width: 100%; }
+
+/* Escala (coordenador) */
+.escala-status { display: flex; flex-direction: column; gap: 4px; }
+.escala-status b { font-size: 18px; }
+.escala-status small { color: var(--texto-2); }
+.escala-status .chip { align-self: flex-start; }
+.detalhes summary { cursor: pointer; font-weight: 700; }
+.detalhes p { color: var(--texto-2); font-size: 14px; margin: 10px 0 0; }
+.avisos-lista { display: grid; gap: 8px; max-height: 50dvh; overflow-y: auto; }
+.aviso-item { background: var(--ouro-100); color: #6b4f00; border-radius: 12px; padding: 10px 12px; font-size: 13.5px; font-weight: 600; }
+.aviso-item.vaga { background: var(--vinho-100); color: var(--vinho); }
+.escala-topo .acoes .btn { flex: 1 1 130px; }
+
+/* Assiduidade */
+.tabela-ass { background: var(--cartao); border-radius: var(--raio); box-shadow: var(--sombra); overflow: hidden; }
+.linha-ass {
+  display: grid; grid-template-columns: minmax(0, 1fr) 42px 42px 42px; align-items: center; gap: 6px;
+  width: 100%; border: 0; background: none; text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--borda); cursor: pointer;
+}
+.linha-ass.cab { cursor: default; font-size: 12px; font-weight: 800; color: var(--texto-2); text-transform: uppercase; letter-spacing: .04em; background: var(--azul-50); }
+.linha-ass.cab span:not(:first-child) { text-align: center; }
+.linha-ass .quem { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.linha-ass .quem .txt { min-width: 0; }
+.linha-ass .quem b { display: block; }
+.linha-ass .quem small { color: var(--texto-2); font-size: 12px; }
+.linha-ass .num { text-align: center; font-weight: 800; font-size: 16px; }
+.linha-ass .num.verde { color: var(--verde); } .linha-ass .num.vinho { color: var(--vinho); }
+.linha-ass.atencao { background: #fff6d8; box-shadow: inset 4px 0 0 var(--ouro); }
+.linha-ass.urgente { background: #fde4e7; box-shadow: inset 4px 0 0 var(--vinho); }
