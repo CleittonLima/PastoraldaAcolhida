@@ -539,7 +539,7 @@ function abaInicio(el) {
     ${semConfirmar().length ? `<div class="alerta" style="background:var(--verde-100);color:var(--verde)"><span class="ico">✅</span><span>Você tem <b>${semConfirmar().length}</b> dia(s) para confirmar se foi.</span><button class="btn btn-verde btn-sm" id="ir-confirmar">Confirmar</button></div>` : ""}
     ${trocasRecebidas().map((t) => {
       const o = acharAloc(t.alocacao_origem);
-      return o ? `<div class="alerta troca-alerta"><span class="ico">🔁</span><span><b>${esc(nomePorId(t.solicitante_id))}</b> pediu para trocar com você: <b>${esc(o.c.titulo)}</b> · ${UI.quando(inicioCel(o.c))}, ${UI.hora(o.c.hora_inicio)}</span>
+      return o ? `<div class="alerta troca-alerta">${fotoPorId(t.solicitante_id)}<span><b>${esc(nomePorId(t.solicitante_id))}</b> pediu para trocar com você: <b>${esc(o.c.titulo)}</b> · ${UI.quando(inicioCel(o.c))}, ${UI.hora(o.c.hora_inicio)}</span>
         <button class="btn btn-ouro btn-sm" data-responder="${t.id}">Responder</button></div>` : "";
     }).join("")}
     <div class="grade-2">
@@ -650,6 +650,12 @@ const nomePorId = (id) => {
   if (!m.grupo_id) return m.apelido;
   return estado.pubs.filter((x) => x.grupo_id === m.grupo_id).map((x) => x.apelido).join(" e ");
 };
+function fotoPorId(id, cls = "sm") {
+  const m = estado.pubs.find((x) => x.id === id);
+  const ms = m?.grupo_id ? estado.pubs.filter((x) => x.grupo_id === m.grupo_id) : m ? [m] : [];
+  const f = ms.find((x) => x.foto_url)?.foto_url;
+  return `<div class="avatar ${cls}" ${f ? `style="background-image:url('${esc(f)}')"` : ""}>${f ? "" : UI.iniciais(nomePorId(id))}</div>`;
+}
 const doMeuLado = (membroId) => membroId === estado.eu.id || (!!estado.eu.grupo_id && estado.pubs.find((x) => x.id === membroId)?.grupo_id === estado.eu.grupo_id);
 const trocasRecebidas = () => (estado.trocas || []).filter((t) => doMeuLado(t.destinatario_id));
 const trocasEnviadas = (alocId) => (estado.trocas || []).filter((t) => t.alocacao_origem === alocId && doMeuLado(t.solicitante_id));
@@ -665,7 +671,7 @@ function acoesTrocaHTML(a) {
   const env = trocasEnviadas(a.id);
   return `<div class="troca-box">
     <p><b>Você marcou que não pode ir.</b> Avise no grupo e, quando alguém puder, peça a troca com essa pessoa.</p>
-    ${env.map((t) => `<div class="troca-pend"><span>⏳ Aguardando <b>${esc(nomePorId(t.destinatario_id))}</b> responder</span>
+    ${env.map((t) => `<div class="troca-pend">${fotoPorId(t.destinatario_id)}<span style="flex:1">⏳ Aguardando <b>${esc(nomePorId(t.destinatario_id))}</b> responder</span>
       <button class="link-btn" data-cancelar="${t.id}">Cancelar</button></div>`).join("")}
     <div class="acoes" style="margin-top:8px;flex-wrap:wrap">
       <button class="btn btn-verde btn-sm" data-avisar="${a.id}">📤 Avisar grupo</button>
@@ -785,7 +791,7 @@ function responderTroca(t, aoFim) {
   const jaNoDia = minhas.some((x) => x.c.data === o.c.data);
   const opcoes = minhas.filter((x) => !diasDele.has(x.c.data) || x.c.data === o.c.data);
   UI.folha(`<h3>Pedido de troca 🔁</h3>
-    <p class="sub"><b>${esc(nomePorId(t.solicitante_id))}</b> não pode ir e pediu para você assumir:</p>
+    <div class="quem-pediu">${fotoPorId(t.solicitante_id, "")}<p class="sub" style="margin:0"><b>${esc(nomePorId(t.solicitante_id))}</b> não pode ir e pediu para você assumir:</p></div>
     <div class="cel-card ${tipoCel(o.c)}" style="margin-bottom:14px"><div class="cel-cab">
       <div class="cel-data"><b>${+o.c.data.slice(8)}</b><small>${UI.MESES_CURTOS[+o.c.data.slice(5, 7) - 1]}</small></div>
       <div class="cel-info"><b>${esc(o.c.titulo)}</b><small>${UI.quando(inicioCel(o.c))} · ${UI.hora(o.c.hora_inicio)}</small></div></div></div>
