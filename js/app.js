@@ -631,7 +631,10 @@ function minhaEscalaHTML() {
   if (!futuras.length) return `<div class="vazio" style="padding:14px 6px"><div class="ico">🗓️</div><b>Nenhum dia marcado</b>${(estado.cels || []).length ? "Você não está escalado(a) nos próximos dias." : "Quando a escala for publicada, seus dias aparecem aqui."}</div>`;
   const [p, ...resto] = futuras;
   const dias = Math.round((new Date(p.data + "T12:00") - new Date(UI.isoData(agora) + "T12:00")) / 864e5);
-  return `<div class="minha-prox ${tipoCel(p) === "festa" ? "festa" : ""}">
+  const igP = estado.igrejas.find((i) => i.id === p.igreja_id);
+  const corP = tipoCel(p) !== "festa" && igP?.cor ? `style="${UI.estiloIgreja(igP)}"` : "";
+  const clara = corP && UI.corClara(igP.cor);          // cor muito clara → texto escuro para dar leitura
+  return `<div class="minha-prox ${tipoCel(p) === "festa" ? "festa" : ""} ${corP ? "com-cor" : ""} ${clara ? "clara" : ""}" ${corP}>
       <small>${tipoCel(p) === "festa" ? "🎉 " : tipoCel(p) === "evento" ? "⭐ " : ""}Próximo serviço</small>
       <b>${esc(p.titulo)}</b><small>${UI.quando(inicioCel(p))} · ${UI.hora(p.hora_inicio)}</small>
       <div class="contagem"><b>${dias <= 0 ? "Hoje" : dias}</b><small>${dias <= 0 ? "" : dias === 1 ? "dia" : "dias"}</small></div>

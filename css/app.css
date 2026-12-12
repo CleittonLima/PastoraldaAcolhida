@@ -649,3 +649,9 @@ a { color: var(--azul-700); }
 }
 .perfil-capa.aniversario .avatar { box-shadow: 0 0 0 3px #f3d27a; }
 .frase-aniv { position: relative; z-index: 1; margin: 14px 0 0; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.14); font-size: 14px; line-height: 1.45; }
+
+/* Próximo serviço com a cor da igreja */
+.minha-prox.com-cor { background: var(--cor); background: linear-gradient(140deg, var(--cor), color-mix(in srgb, var(--cor) 72%, #fff)); }
+.minha-prox.com-cor.clara { color: #1d2433; }
+.minha-prox.com-cor.clara .contagem { background: rgba(0,0,0,.08); }
+.minha-prox > b { padding-right: 76px; }

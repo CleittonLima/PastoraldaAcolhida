@@ -856,22 +856,25 @@ function secAniversarios(el) {
 
 function enviarParabens(p) {
   const modelo = E.config?.frase_aniversario || "Feliz aniversário, {nome}! 🎉 Que Deus abençoe sua vida com paz, saúde e muita alegria. Obrigado por fazer parte da Pastoral da Acolhida! 💙";
-  UI.folha(`<h3>🎂 Parabéns para ${esc(p.nome)}</h3><p class="sub">Confira a imagem, ajuste a frase se quiser e envie no grupo.</p>
+  UI.folha(`<h3>🎂 Parabéns para ${esc(p.nome)}</h3><p class="sub">A imagem vai com a frase abaixo como mensagem — ajuste a frase se quiser.</p>
     <div class="previa-aniv" id="prev"><div class="esqueleto" style="width:100%;aspect-ratio:1"></div></div>
-    <div class="campo" style="margin-top:12px"><label>Frase</label><div class="entrada-campo" style="padding:8px 12px"><textarea id="fr" rows="4" style="width:100%;border:0;outline:0;resize:vertical;font-size:15px;background:transparent">${esc(modelo.replace(/\{nome\}/g, p.nome))}</textarea></div></div>
-    <div class="acoes" style="flex-wrap:wrap"><button class="btn btn-claro btn-sm" id="atu">🔄 Atualizar imagem</button><button class="btn btn-fantasma btn-sm" id="padrao">Salvar frase como padrão</button></div>
+    <div class="campo" style="margin-top:12px"><label>Mensagem (vai como texto junto da imagem)</label><div class="entrada-campo" style="padding:8px 12px"><textarea id="fr" rows="4" style="width:100%;border:0;outline:0;resize:vertical;font-size:15px;background:transparent">${esc(modelo.replace(/\{nome\}/g, p.nome))}</textarea></div></div>
+    <div class="acoes" style="flex-wrap:wrap"><button class="btn btn-claro btn-sm" id="copiar">📋 Copiar mensagem</button><button class="btn btn-fantasma btn-sm" id="padrao">Salvar como padrão</button></div>
     <button class="btn btn-verde btn-bloco" id="env" style="margin-top:10px">💬 Enviar no grupo</button>`, {
     aoAbrir: (f, fechar) => {
       let blob = null;
       const gerarImg = async () => {
         $("#prev", f).innerHTML = `<div class="esqueleto" style="width:100%;aspect-ratio:1"></div>`;
         try {
-          blob = await PDFEscala.cartaoAniversario({ nome: p.nome, foto: p.foto, frase: $("#fr", f).value.trim(), config: E.config });
+          blob = await PDFEscala.cartaoAniversario({ nome: p.nome, foto: p.foto, config: E.config });
           $("#prev", f).innerHTML = `<img src="${URL.createObjectURL(blob)}" alt="Cartão de aniversário">`;
         } catch (e) { $("#prev", f).innerHTML = `<p class="dica">Não deu para gerar a prévia: ${esc(e.message)}</p>`; }
       };
       gerarImg();
-      $("#atu", f).onclick = () => UI.carregando($("#atu", f), gerarImg);
+      $("#copiar", f).onclick = async () => {
+        try { await navigator.clipboard.writeText($("#fr", f).value.trim()); UI.aviso("Mensagem copiada!", "ok"); }
+        catch (e) { $("#fr", f).select(); document.execCommand("copy"); UI.aviso("Mensagem copiada!", "ok"); }
+      };
       $("#padrao", f).onclick = () => UI.carregando($("#padrao", f), async () => {
         const t = $("#fr", f).value.trim().split(p.nome).join("{nome}");
         if (!t.includes("{nome}")) return UI.aviso("A frase precisa ter o nome da pessoa para virar padrão.", "erro");

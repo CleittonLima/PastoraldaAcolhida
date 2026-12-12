@@ -286,6 +286,11 @@ const UI = (() => {
     const h = (/^#[0-9a-f]{6}$/i.test(hex || "") ? hex : COR_PADRAO).slice(1);
     return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${alfa})`;
   }
+  function corClara(hex) {                      // brilho percebido da cor
+    const h = (/^#[0-9a-f]{6}$/i.test(hex || "") ? hex : COR_PADRAO).slice(1);
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+    return (r * 299 + g * 587 + b * 114) / 1000 > 170;
+  }
   const estiloIgreja = (ig) => `--cor:${corIgreja(ig)};--cor-claro:${tom(corIgreja(ig), 0.13)};--cor-medio:${tom(corIgreja(ig), 0.28)}`;
   // Quadradinho da igreja: a foto, ou a cor com ⛪
   function icoIgreja(ig, cls = "") {
@@ -391,7 +396,7 @@ const UI = (() => {
 
   return { proximas, horarioNoDia, descreverDia, descreverHorario, ORDINAIS, $, $$, esc, iniciais, aviso, carregando, folha, confirmar, painel,
     soNumeros, mascaraHora, lerHora, formatarTelefone, telefoneBonito, mascaraTelefone, telefoneValido,
-    pin, escolherFoto, fotoParaWebp, recortar, seletorAniversario, lerAniversario, aniversarioBonito, hojeMMDD, corIgreja, tom, estiloIgreja, icoIgreja, DIAS, DIAS_CURTOS, MESES, MESES_CURTOS, hora, isoData, quando };
+    pin, escolherFoto, fotoParaWebp, recortar, seletorAniversario, lerAniversario, aniversarioBonito, hojeMMDD, corIgreja, tom, corClara, estiloIgreja, icoIgreja, DIAS, DIAS_CURTOS, MESES, MESES_CURTOS, hora, isoData, quando };
 })();
 
 /* Ícones (SVG simples, sem bibliotecas) */

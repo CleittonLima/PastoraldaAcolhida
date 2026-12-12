@@ -241,7 +241,7 @@ const PDFEscala = (() => {
   }
 
   // Cartão de aniversário (imagem quadrada para o grupo)
-  async function cartaoAniversario({ nome, foto, frase, config }) {
+  async function cartaoAniversario({ nome, foto, config }) {
     await bibliotecas();
     const logo = await logoEmbutido(config?.logo_url);
     let fotoDados = null;                 // foto da pessoa (se não carregar, ficam as iniciais)
@@ -263,11 +263,10 @@ const PDFEscala = (() => {
       <div style="position:absolute;right:-90px;top:-90px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(243,210,122,.45),transparent 65%)"></div>
       <div style="position:relative;display:flex;align-items:center;justify-content:center;gap:10px;padding-top:26px">
         <img src="${logo}" style="height:40px;width:auto;border-radius:22%"><span style="font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.85">${esc(config?.nome_sistema || "Pastoral da Acolhida")}</span></div>
-      <div style="position:relative;margin:22px auto 0;width:180px;height:180px;border-radius:50%;padding:6px;background:linear-gradient(135deg,#f3d27a,#d6a72c)">
-        <div style="width:100%;height:100%;border-radius:50%;${fotoDados ? `background:url('${fotoDados}') center/cover` : "background:#e6edfb"};display:grid;place-items:center;font-size:58px;font-weight:800;color:#1e3a8a;border:4px solid #fff">${fotoDados ? "" : esc(ini)}</div></div>
-      <div style="position:relative;margin-top:16px;font-size:16px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#f3d27a">🎂 Feliz aniversário!</div>
-      <div style="position:relative;margin-top:4px;font-size:40px;font-weight:800;line-height:1.1">${esc(nome)}</div>
-      <div style="position:relative;margin:14px 52px 0;font-size:17px;line-height:1.5;opacity:.95">${esc(frase)}</div>
+      <div style="position:relative;margin:30px auto 0;width:250px;height:250px;border-radius:50%;padding:7px;background:linear-gradient(135deg,#f3d27a,#d6a72c);box-shadow:0 0 40px rgba(243,210,122,.35)">
+        <div style="width:100%;height:100%;border-radius:50%;${fotoDados ? `background:url('${fotoDados}') center/cover` : "background:#e6edfb"};display:grid;place-items:center;font-size:84px;font-weight:800;color:#1e3a8a;border:5px solid #fff">${fotoDados ? "" : esc(ini)}</div></div>
+      <div style="position:relative;margin-top:26px;font-size:22px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#f3d27a">🎂 Feliz aniversário!</div>
+      <div style="position:relative;margin:8px 30px 0;font-size:${String(nome).length > 14 ? 42 : 52}px;font-weight:800;line-height:1.1">${esc(nome)}</div>
       <div style="position:absolute;left:0;right:0;bottom:18px;font-size:12px;opacity:.75">✦ ${esc(config?.paroquia_nome || "Paróquia Nossa Senhora do Rosário")} ✦</div>`;
     caixa.append(el);
     try {
