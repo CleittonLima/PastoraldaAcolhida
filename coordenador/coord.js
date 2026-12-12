@@ -161,7 +161,7 @@ function telaNovaSenha() {
    --------------------------------------------------------------------- */
 const SECOES = [
   ["painel", "📊", "Painel"], ["escala", "🗓️", "Escala"], ["membros", "👥", "Membros"], ["assiduidade", "📈", "Assiduidade"], ["aniversarios", "🎂", "Aniversariantes"],
-  ["igrejas", "⛪", "Igrejas"], ["eventos", "🎉", "Eventos e festas"], ["historico", "🕘", "Histórico"], ["config", "⚙️", "Configurações"]
+  ["igrejas", "⛪", "Igrejas"], ["eventos", "🎉", "Eventos e festas"], ["historico", "🕘", "Histórico"], ["config", "⚙️", "Configurações"], ["guia", "❓", "Guia do coordenador"]
 ];
 
 async function abrirPainel() {
@@ -217,7 +217,7 @@ function ir(secao) {
   const el = $("#secao");
   el.innerHTML = `<div class="aba" id="sec"></div>`;
   window.scrollTo({ top: 0 });
-  ({ painel: secPainel, membros: secMembros, igrejas: secIgrejas, eventos: secEventos, assiduidade: secAssiduidade, aniversarios: secAniversarios,
+  ({ painel: secPainel, membros: secMembros, igrejas: secIgrejas, eventos: secEventos, assiduidade: secAssiduidade, aniversarios: secAniversarios, guia: (el) => { el.innerHTML = `<p class="sub" style="margin:0 0 14px">Tudo o que o coordenador precisa saber. Toque num tema para abrir.</p><div style="max-width:760px">${GUIA.html(GUIA.COORD)}</div>`; },
      escala: secEscala, historico: secHistorico, config: secConfig })[secao]($("#sec"));
 }
 const recarregarSecao = async () => { await carregar(); ir(E.secao); };

@@ -1033,6 +1033,7 @@ function abaPerfil(el) {
       <div class="item" style="cursor:default"><span class="ico">⏸️</span><span class="txt"><b>Ficar inativo</b><small>Não entra nas próximas escalas</small></span>
         <label class="switch"><input type="checkbox" id="inativo" ${eu.ativo ? "" : "checked"}><span></span></label></div>
       ${item("aj-corrigir", "📝", "Corrigir nome ou telefone", "Pede ao coordenador pelo WhatsApp")}
+      ${item("aj-guia", "❓", "Como usar o app", "Dúvidas? Está tudo explicado aqui")}
       ${estado.config?.link_grupo ? `<a class="item" href="${esc(estado.config.link_grupo)}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><span class="ico">💬</span><span class="txt"><b>Grupo da Pastoral</b><small>Abrir no WhatsApp</small></span><span class="seta">${ICONES.seta}</span></a>` : ""}
       <button class="item" id="sair"><span class="ico" style="background:var(--vinho-100);color:var(--vinho)">${ICONES.sair}</span><span class="txt"><b style="color:var(--vinho)">Sair</b></span></button>
     </div>
@@ -1046,6 +1047,7 @@ function abaPerfil(el) {
   $("#aj-juntos", el).onclick = () => UI.painel("Servem juntos", `<div id="sj"></div>`, (p) =>
     montarServemJuntos($("#sj", p), { aoMudar: () => carregarDados().then(() => estado.aba === "perfil" && irPara("perfil")) }));
   $("#aj-pastorais", el).onclick = painelPastorais;
+  $("#aj-guia", el).onclick = () => UI.painel("Como usar o app", `<p class="sub" style="margin:0 0 14px">Toque numa dúvida para ver a resposta.</p>${GUIA.html(GUIA.MEMBRO)}`);
   $("#aj-aniv", el).onclick = () => editarAniversario("Meu aniversário", eu.aniversario, async (v) => {
     await API.atualizarEu(eu.id, { aniversario: v || null }); eu.aniversario = v || null; irPara("perfil");
   });

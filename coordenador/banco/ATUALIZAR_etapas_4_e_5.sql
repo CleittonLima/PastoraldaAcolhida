@@ -511,4 +511,16 @@ grant select on public.membros_publico to authenticated;
 notify pgrst, 'reload schema';
 
 -- Avisa o Supabase para enxergar as funções novas na hora
+-- ===== ETAPA 9 — revisão final de segurança =====
+-- 1) Ninguém de fora (anon/public) executa funções do esquema public
+revoke execute on all functions in schema public from public, anon;
+
+-- 2) Quem está logado (membros e coordenadores) continua podendo usar
+grant execute on all functions in schema public to authenticated;
+
+-- 3) Funções criadas no futuro já nascem fechadas para quem não está logado
+alter default privileges in schema public revoke execute on functions from public, anon;
+alter default privileges in schema public grant execute on functions to authenticated;
+
+
 notify pgrst, 'reload schema';

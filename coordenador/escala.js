@@ -84,6 +84,9 @@ function cartaoCelebracao(c, alocs, { editavel = true, mostrarTrava = true } = {
       ${selo}
     </div>
     ${linha("casal")}${linha("jovem")}
+    ${!passou && c.data === UI.isoData(new Date()) && minhas.length && ESC.escala?.status === "publicada"
+      ? `<button class="btn ${c.presenca_liberada ? "btn-fantasma" : "btn-claro"} btn-sm btn-bloco" data-liberar="${c.id}" style="margin-top:8px">
+          ${c.presenca_liberada ? "✅ Presença liberada · desfazer" : "🔓 Liberar presença agora"}</button>` : ""}
   </div>`;
 }
 
@@ -107,6 +110,20 @@ function ligarCartoes(el, aoMudar) {
       registrar("Presença alterada", `${nomeUnidade(a)}: ${novo === null ? "sem marcação" : novo ? "foi" : "não foi"}`);
     } catch (e) { UI.aviso(e.message, "erro"); }
   })));
+  // Libera o "Você foi?" antes do fim da celebração (ex.: missa terminou mais cedo)
+  $$("[data-liberar]", el).forEach((b) => (b.onclick = async () => {
+    const c = ESC.cels.find((x) => x.id === b.dataset.liberar);
+    b.disabled = true;
+    try {
+      await q(sb.from("celebracoes").update({ presenca_liberada: !c.presenca_liberada }).eq("id", c.id));
+      c.presenca_liberada = !c.presenca_liberada;
+      b.className = `btn ${c.presenca_liberada ? "btn-fantasma" : "btn-claro"} btn-sm btn-bloco`;
+      b.textContent = c.presenca_liberada ? "✅ Presença liberada · desfazer" : "🔓 Liberar presença agora";
+      if (c.presenca_liberada) UI.aviso("Pronto! Quem está escalado já pode confirmar se foi.", "ok");
+      registrar(c.presenca_liberada ? "Presença liberada" : "Liberação de presença desfeita", `${c.titulo} · ${dataBonita(c.data)}`);
+    } catch (e) { UI.aviso(e.message, "erro"); }
+    b.disabled = false;
+  }));
   $$("[data-trocar]", el).forEach((b) => (b.onclick = () => {
     const a = achar(b.dataset.trocar);
     const c = ESC.cels.find((x) => x.id === a.celebracao_id);

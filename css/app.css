@@ -655,3 +655,16 @@ a { color: var(--azul-700); }
 .minha-prox.com-cor.clara { color: #1d2433; }
 .minha-prox.com-cor.clara .contagem { background: rgba(0,0,0,.08); }
 .minha-prox > b { padding-right: 76px; }
+
+/* Guias de uso */
+.guia { display: flex; flex-direction: column; gap: 8px; }
+.guia-item { background: var(--cartao); border-radius: 16px; box-shadow: var(--sombra); overflow: hidden; }
+.guia-item summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; }
+.guia-item summary::-webkit-details-marker { display: none; }
+.guia-item summary .ico { font-size: 20px; width: 28px; text-align: center; }
+.guia-item summary b { flex: 1; font-size: 15px; }
+.guia-item summary .seta { font-size: 22px; color: var(--texto-2, #6b7280); transition: transform .2s; }
+.guia-item[open] summary .seta { transform: rotate(90deg); }
+.guia-texto { padding: 0 16px 14px 56px; font-size: 14.5px; line-height: 1.55; color: var(--texto, #1d2433); }
+.guia-texto p { margin: 0 0 8px; }
+.guia-texto .dica { color: var(--texto-2, #6b7280); font-size: 13.5px; }

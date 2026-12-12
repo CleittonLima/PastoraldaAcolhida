@@ -1,9 +1,9 @@
 /* Service Worker: guarda a "casca" do app para abrir rápido e funcionar sem internet.
    Sempre que mudar algum arquivo, aumente a VERSAO para os celulares atualizarem. */
-const VERSAO = "acolhida-v22";
+const VERSAO = "acolhida-v23";
 const ARQUIVOS = [
   "./", "index.html", "manifest.json", "css/app.css",
-  "vendor/supabase.js", "js/config.js", "js/ui.js", "js/api.js", "js/app.js", "js/gerador.js", "js/pdf.js", "js/brasao64.js", "vendor/html2canvas.min.js", "vendor/jspdf.umd.min.js",
+  "vendor/supabase.js", "js/config.js", "js/ui.js", "js/api.js", "js/app.js", "js/guia.js", "js/gerador.js", "js/pdf.js", "js/brasao64.js", "vendor/html2canvas.min.js", "vendor/jspdf.umd.min.js",
   "icons/brasao.png", "icons/icon-192.png", "icons/icon-512.png", "icons/favicon.png"
 ];
 
