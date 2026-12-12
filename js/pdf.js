@@ -96,9 +96,13 @@ const PDFEscala = (() => {
       for (let i = lst.length; i < total; i++) ls.push(`<div class="nm vazio"><span class="ic">${ic}</span><span>a definir</span></div>`);
       return ls.join("");
     };
-    return `<div class="card ${c.tipo} ${temEu ? "tem-eu" : ""}">
-      <div class="ch"><div class="dt"><b>${d.getDate()}</b><small>${DIAS[d.getDay()]}</small></div>
-        <div class="ci"><b>${esc(c.titulo)}</b><small>${DIAS_LONGOS[d.getDay()]}, ${d.getDate()} ${MESES[d.getMonth()]} · ${hora(c.hora_inicio)}${c.local ? " · " + esc(c.local) : ""}</small></div>
+    const cor = /^#[0-9a-f]{6}$/i.test(c.cor || "") ? c.cor : null;
+    const rgba = (a) => cor ? `rgba(${parseInt(cor.slice(1, 3), 16)},${parseInt(cor.slice(3, 5), 16)},${parseInt(cor.slice(5, 7), 16)},${a})` : "";
+    const estiloCard = cor ? `border-left-color:${cor};` : "";
+    const estiloDt = cor && c.tipo === "missa" ? `background:${rgba(.15)};color:${cor};` : "";
+    return `<div class="card ${c.tipo} ${temEu ? "tem-eu" : ""}" style="${estiloCard}">
+      <div class="ch"><div class="dt" style="${estiloDt}"><b>${d.getDate()}</b><small>${DIAS[d.getDay()]}</small></div>
+        <div class="ci"><b>${cor ? `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${cor};margin-right:6px;vertical-align:1px"></span>` : ""}${esc(c.titulo)}</b><small>${DIAS_LONGOS[d.getDay()]}, ${d.getDate()} ${MESES[d.getMonth()]} · ${hora(c.hora_inicio)}${c.local ? " · " + esc(c.local) : ""}</small></div>
         ${c.tipo === "festa" ? `<span class="selo festa">🎉 FESTA</span>` : c.tipo === "evento" ? `<span class="selo evento">⭐ EVENTO</span>` : ""}</div>
       <div class="nomes">${linhas(c.casais, "💍", c.vagas_casal || 0)}${linhas(c.jovens, "🙋", c.vagas_jovem || 0)}</div>
     </div>`;
@@ -236,5 +240,42 @@ const PDFEscala = (() => {
     });
   }
 
-  return { abrir, gerarPDF, gerarPNG };
+  // Cartão de aniversário (imagem quadrada para o grupo)
+  async function cartaoAniversario({ nome, foto, frase, config }) {
+    await bibliotecas();
+    const logo = await logoEmbutido(config?.logo_url);
+    let fotoDados = null;                 // foto da pessoa (se não carregar, ficam as iniciais)
+    if (foto) {
+      try { const b = await (await fetch(foto, { mode: "cors" })).blob(); fotoDados = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); }); }
+      catch (e) { fotoDados = null; }
+    }
+    const caixa = montarCaixa();
+    // confetes fixos (sempre iguais)
+    const conf = Array.from({ length: 26 }, (_, i) => {
+      // só nas laterais e no topo, longe do nome e da frase
+      const x = i % 2 ? 1 + (i * 7) % 8 : 91 + (i * 5) % 8, y = (i * 53) % 96, t = 6 + (i % 4) * 3, c = ["#f3d27a", "#ffffff", "#e9a3b8", "#9ec5ff"][i % 4];
+      return `<span style="position:absolute;left:${x}%;top:${y}%;width:${t}px;height:${t}px;border-radius:${i % 3 ? "50%" : "2px"};background:${c};opacity:.55;transform:rotate(${i * 25}deg)"></span>`;
+    }).join("");
+    const ini = String(nome || "?").trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
+    const el = document.createElement("div");
+    el.style.cssText = "width:540px;height:540px;position:relative;overflow:hidden;color:#fff;text-align:center;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,Arial,sans-serif;background:linear-gradient(160deg,#13275e 0%,#2b4c9b 60%,#4a72c4 100%);";
+    el.innerHTML = `${conf}
+      <div style="position:absolute;right:-90px;top:-90px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(243,210,122,.45),transparent 65%)"></div>
+      <div style="position:relative;display:flex;align-items:center;justify-content:center;gap:10px;padding-top:26px">
+        <img src="${logo}" style="height:40px;width:auto;border-radius:22%"><span style="font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.85">${esc(config?.nome_sistema || "Pastoral da Acolhida")}</span></div>
+      <div style="position:relative;margin:22px auto 0;width:180px;height:180px;border-radius:50%;padding:6px;background:linear-gradient(135deg,#f3d27a,#d6a72c)">
+        <div style="width:100%;height:100%;border-radius:50%;${fotoDados ? `background:url('${fotoDados}') center/cover` : "background:#e6edfb"};display:grid;place-items:center;font-size:58px;font-weight:800;color:#1e3a8a;border:4px solid #fff">${fotoDados ? "" : esc(ini)}</div></div>
+      <div style="position:relative;margin-top:16px;font-size:16px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#f3d27a">🎂 Feliz aniversário!</div>
+      <div style="position:relative;margin-top:4px;font-size:40px;font-weight:800;line-height:1.1">${esc(nome)}</div>
+      <div style="position:relative;margin:14px 52px 0;font-size:17px;line-height:1.5;opacity:.95">${esc(frase)}</div>
+      <div style="position:absolute;left:0;right:0;bottom:18px;font-size:12px;opacity:.75">✦ ${esc(config?.paroquia_nome || "Paróquia Nossa Senhora do Rosário")} ✦</div>`;
+    caixa.append(el);
+    try {
+      await document.fonts?.ready;
+      const cv = await window.html2canvas(el, { scale: 2, useCORS: true, logging: false, backgroundColor: null, width: 540, height: 540, windowWidth: 540, windowHeight: 540 });
+      return await new Promise((ok) => cv.toBlob(ok, "image/png"));
+    } finally { caixa.remove(); }
+  }
+
+  return { abrir, gerarPDF, gerarPNG, cartaoAniversario, entregar };
 })();

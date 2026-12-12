@@ -138,3 +138,12 @@ select.sel { appearance: none; -webkit-appearance: none; background: transparent
 @media (max-width: 480px) { .contato-linha { grid-template-columns: minmax(0, 1fr) 38px; } .contato-linha .entrada-campo:nth-child(2) { grid-column: 1; } .contato-linha .icone-btn { grid-row: 1 / span 2; grid-column: 2; } }
 .regras { border-top: 4px solid var(--azul-500); }
 .exemplo { margin: 8px 2px 0; padding: 10px 12px; border-radius: 12px; background: var(--azul-50); color: var(--azul-900); font-size: 13px; line-height: 1.45; }
+.lateral .marca img, .logo-previa { border-radius: 22%; }
+.cor-escolha { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1.5px solid var(--borda); border-radius: 14px; cursor: pointer; background: #fff; position: relative; }
+.cor-escolha input { position: absolute; opacity: 0; width: 100%; height: 100%; left: 0; top: 0; cursor: pointer; }
+.cor-amostra { width: 40px; height: 40px; border-radius: 12px; box-shadow: inset 0 0 0 2px rgba(0,0,0,.08); flex-shrink: 0; }
+.cor-escolha b { display: block; font-size: 14px; }
+.cor-escolha small { color: var(--texto-2); text-transform: uppercase; }
+.texto-escala { width: 100%; min-height: 260px; border: 1.5px solid var(--borda); border-radius: 14px; padding: 12px; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; resize: vertical; margin-bottom: 4px; background: var(--azul-50); }
+.previa-aniv img { width: 100%; border-radius: 18px; display: block; box-shadow: var(--sombra); }
+.pessoa.aniv-hoje { background: linear-gradient(135deg, #fff6dc, #fde9f0); border-radius: 12px; padding-left: 8px; padding-right: 8px; }

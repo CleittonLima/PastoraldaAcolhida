@@ -85,7 +85,8 @@ const API = (() => {
 
   // ---------- Filhos ----------
   const meusFilhos = (ids) => ok(sb.from("dependentes").select("*").in("responsavel_id", ids).order("criado_em"));
-  const addFilho = (responsavel_id, nome_completo, apelido) => ok(sb.from("dependentes").insert({ responsavel_id, nome_completo, apelido }));
+  const addFilho = (responsavel_id, nome_completo, apelido, aniversario = null) => ok(sb.from("dependentes").insert({ responsavel_id, nome_completo, apelido, ...(aniversario ? { aniversario } : {}) }));
+  const atualizarFilho = (id, campos) => ok(sb.from("dependentes").update(campos).eq("id", id));
   const delFilho = (id) => ok(sb.from("dependentes").delete().eq("id", id));
 
   // ---------- Pastorais ----------
@@ -116,7 +117,7 @@ const API = (() => {
     return ok(sb.from("celebracoes").select("*, alocacoes(*)").gte("data", inicio).order("data").order("hora_inicio"));
   }
   const todosPublicos = () => ok(sb.from("membros_publico").select("*"));
-  const todosFilhos = () => ok(sb.from("dependentes").select("id, responsavel_id, apelido"));
+  const todosFilhos = () => ok(sb.from("dependentes").select("*"));
   const marcarPresenca = (alocacaoId, fui) => ok(sb.rpc("marcar_presenca", { p_alocacao: alocacaoId, p_fui: fui }));
 
   // ---------- Festividades ----------
@@ -136,6 +137,6 @@ const API = (() => {
 
   return { trocasPendentes, naoPosso, pedirTroca, aceitarTroca, responderTroca, escala, todosPublicos, todosFilhos, marcarPresenca, festas, minhasFestasFora, festaNaoPosso, sb, traduz, entrar, cadastrar, sair, usuario, config, eu, meuPublico, atualizarEu, enviarFoto,
     candidatosCasal, candidatosFamilia, doGrupo, vincular, desvincular,
-    meusFilhos, addFilho, delFilho, minhasPastorais, addPastoral, delPastoral,
+    meusFilhos, addFilho, atualizarFilho, delFilho, minhasPastorais, addPastoral, delPastoral,
     igrejas, excecoes, eventos, minhaDisp, salvarDisp };
 })();

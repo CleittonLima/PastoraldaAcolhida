@@ -585,3 +585,67 @@ a { color: var(--azul-700); }
 .troca-alerta .avatar.sm, .troca-pend .avatar.sm { flex-shrink: 0; }
 .troca-pend .avatar.sm { width: 30px; height: 30px; font-size: 12px; }
 .opcao small { white-space: nowrap; }
+
+/* ✕ das janelas de baixo */
+.folha { padding-top: 14px; }
+.folha-x {
+  position: absolute; top: 12px; right: 14px; width: 40px; height: 40px; border-radius: 50%; border: 0;
+  background: var(--azul-50); color: var(--texto); font-size: 18px; font-weight: 800; cursor: pointer; z-index: 2;
+}
+.folha-x:active { transform: scale(.94); }
+.folha h3 { padding-right: 46px; }
+
+/* Recorte de foto */
+.recorte { position: fixed; inset: 0; z-index: 95; background: #0b1124; color: #fff; display: flex; flex-direction: column; }
+.rc-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(env(safe-area-inset-top) + 12px) 14px 12px; }
+.rc-topo b { font-size: 16px; }
+.rc-topo button { border: 0; border-radius: 12px; padding: 10px 14px; font-weight: 800; cursor: pointer; }
+.rc-cancelar { background: rgba(255,255,255,.12); color: #fff; }
+.rc-ok { background: var(--ouro); color: #3b2a00; }
+.rc-area { position: relative; flex: 1; overflow: hidden; touch-action: none; cursor: grab; }
+.rc-area img { position: absolute; left: 50%; top: 50%; max-width: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.rc-moldura { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 9999px rgba(11,17,36,.62); border: 2px solid rgba(255,255,255,.9); pointer-events: none; }
+.rc-moldura.circulo { border-radius: 50%; }
+.rc-moldura.capa { border-radius: 16px; }
+.rc-moldura.arredondado { border-radius: 22%; }
+.rc-baixo { display: flex; align-items: center; gap: 12px; padding: 14px 22px 4px; }
+.rc-baixo input { flex: 1; accent-color: var(--ouro); }
+.rc-dica { text-align: center; font-size: 12.5px; opacity: .7; margin: 4px 0 calc(env(safe-area-inset-bottom) + 14px); }
+
+/* Logos com cantos arredondados */
+.topo img, .entrada-topo img, .splash img, .bv-logo { border-radius: 22%; }
+
+/* Igrejas: cor e foto */
+.ico-igreja { width: 46px; height: 46px; border-radius: 14px; flex-shrink: 0; display: grid; place-items: center; font-size: 22px; color: #fff; background-size: cover; background-position: center; box-shadow: 0 0 0 2px var(--cor-claro); }
+.ico-igreja.grande { width: 100%; height: 170px; border-radius: 18px; font-size: 54px; box-shadow: none; }
+.igreja-card { padding: 0; overflow: hidden; cursor: pointer; border-top: 0; transition: transform .15s var(--ease); }
+.igreja-card:active { transform: scale(.985); }
+.igreja-card .capa { height: 110px; background-size: cover; background-position: center; position: relative; display: grid; place-items: center; font-size: 46px; color: #fff; }
+.igreja-card .capa::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgba(0,0,0,.25)); }
+.igreja-card .corpo { padding: 14px 16px 16px; border-top: 5px solid var(--cor); }
+.igreja-card .corpo b { font-size: 16px; display: block; }
+.igreja-card .corpo small { color: var(--texto-2); }
+.igreja-card .chip.cor { background: var(--cor-claro); color: var(--cor); }
+.igreja-card .ver { margin-top: 10px; font-weight: 800; font-size: 13px; color: var(--cor); }
+.det-horario { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px dashed var(--borda); }
+.det-horario:last-child { border-bottom: 0; }
+.det-horario .dia { width: 10px; height: 10px; border-radius: 50%; background: var(--cor); flex-shrink: 0; }
+
+/* Cor da igreja nos cards da escala */
+.cel-card[style*="--cor"] { border-left: 6px solid var(--cor); }
+.cel-card.missa[style*="--cor"] .cel-data { background: var(--cor-claro); color: var(--cor); }
+.cel-card .ponto-igreja { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--cor); margin-right: 5px; vertical-align: middle; }
+.cel-card.missa[style*="--cor"] .cel-data.hoje { background: linear-gradient(135deg, var(--ouro), #e5b93f); color: #3b2a00; }
+
+/* Aniversários */
+.aniv-sel { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 10px; }
+.aniv-card { display: flex; align-items: center; gap: 12px; padding: 10px 14px; margin-bottom: 12px; border-radius: 16px;
+  background: linear-gradient(135deg, #fff6dc, #fde9f0); font-size: 14px; color: #5a3d00; box-shadow: var(--sombra); }
+.aniv-card small { opacity: .75; }
+.perfil-capa.aniversario { animation: brilhoAniv 3.2s ease-in-out infinite; }
+@keyframes brilhoAniv {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(243,210,122,.55), 0 0 18px 2px rgba(243,210,122,.25), var(--sombra-lg); }
+  50%      { box-shadow: 0 0 0 3px rgba(243,210,122,.9),  0 0 28px 6px rgba(243,210,122,.45), var(--sombra-lg); }
+}
+.perfil-capa.aniversario .avatar { box-shadow: 0 0 0 3px #f3d27a; }
+.frase-aniv { position: relative; z-index: 1; margin: 14px 0 0; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.14); font-size: 14px; line-height: 1.45; }

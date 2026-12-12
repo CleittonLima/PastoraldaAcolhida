@@ -15,6 +15,7 @@ const UI = (() => {
   function aviso(msg, tipo = "") {
     let box = $(".toasts");
     if (!box) { box = document.createElement("div"); box.className = "toasts"; document.body.append(box); }
+    box.querySelectorAll(".toast").forEach((v) => v.remove());   // só um aviso por vez
     const t = document.createElement("div");
     t.className = `toast ${tipo}`;
     t.innerHTML = `<span>${tipo === "ok" ? "✓" : tipo === "erro" ? "!" : "•"}</span><span>${esc(msg)}</span>`;
@@ -50,7 +51,7 @@ const UI = (() => {
     fundo.className = "fundo-modal";
     const f = document.createElement("div");
     f.className = "folha";
-    f.innerHTML = html;
+    f.innerHTML = `<button class="folha-x" data-fechar aria-label="Fechar">✕</button>` + html;
     document.body.append(fundo, f);
     requestAnimationFrame(() => { fundo.classList.add("on"); f.classList.add("on"); });
     const fechar = () => {
@@ -214,6 +215,104 @@ const UI = (() => {
     } finally { URL.revokeObjectURL(url); }
   }
 
+  // ---------- Recortar foto com moldura ----------
+  // forma: "circulo" (perfil), "capa" (igreja, 16:9) ou "arredondado" (logo, quadrado com cantos redondos)
+  // Arrasta para mover, pinça ou barra para dar zoom. Devolve a imagem pronta (WebP) ou null se cancelar.
+  async function recortar(arquivo, { forma = "circulo", largura = 480, titulo = "Ajuste a foto" } = {}) {
+    const url = URL.createObjectURL(arquivo);
+    const img = await new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = erro; i.src = url; });
+    const prop = forma === "capa" ? 16 / 9 : 1;
+    return new Promise((resolver) => {
+      const tela = document.createElement("div");
+      tela.className = "recorte";
+      tela.innerHTML = `<div class="rc-topo"><button class="rc-cancelar">Cancelar</button><b>${esc(titulo)}</b><button class="rc-ok">Usar</button></div>
+        <div class="rc-area"><img alt=""><div class="rc-moldura ${forma}"></div></div>
+        <div class="rc-baixo"><span>➖</span><input type="range" min="1" max="4" step="0.01" value="1" aria-label="Zoom"><span>➕</span></div>
+        <p class="rc-dica">Arraste para posicionar · use os dedos ou a barra para aproximar</p>`;
+      document.body.append(tela);
+      const area = tela.querySelector(".rc-area"), el = tela.querySelector("img"), mold = tela.querySelector(".rc-moldura"), zoom = tela.querySelector("input");
+      el.src = url;
+      let W, H, base, z = 1, x = 0, y = 0;       // tamanho da moldura, escala base, zoom e deslocamento
+      const medir = () => {
+        const max = Math.min(area.clientWidth - 32, 460), maxH = area.clientHeight - 32;
+        W = Math.min(max, maxH * prop); H = W / prop;
+        mold.style.width = W + "px"; mold.style.height = H + "px";
+        base = Math.max(W / img.naturalWidth, H / img.naturalHeight);   // cobre a moldura
+        aplicar();
+      };
+      const limitar = () => {
+        const s = base * z, mx = Math.max(0, (img.naturalWidth * s - W) / 2), my = Math.max(0, (img.naturalHeight * s - H) / 2);
+        x = Math.min(mx, Math.max(-mx, x)); y = Math.min(my, Math.max(-my, y));
+      };
+      const aplicar = () => { limitar(); const s = base * z; el.style.width = img.naturalWidth * s + "px"; el.style.height = img.naturalHeight * s + "px"; el.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px)`; };
+      // arrastar e pinçar
+      const toques = new Map(); let inicioDist = 0, inicioZ = 1;
+      area.addEventListener("pointerdown", (e) => { area.setPointerCapture(e.pointerId); toques.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (toques.size === 2) { const [a, b] = [...toques.values()]; inicioDist = Math.hypot(a.x - b.x, a.y - b.y); inicioZ = z; } });
+      area.addEventListener("pointermove", (e) => {
+        if (!toques.has(e.pointerId)) return;
+        const ant = toques.get(e.pointerId); toques.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (toques.size === 2) { const [a, b] = [...toques.values()]; z = Math.min(4, Math.max(1, inicioZ * Math.hypot(a.x - b.x, a.y - b.y) / inicioDist)); zoom.value = z; }
+        else { x += e.clientX - ant.x; y += e.clientY - ant.y; }
+        aplicar();
+      });
+      const soltar = (e) => toques.delete(e.pointerId);
+      area.addEventListener("pointerup", soltar); area.addEventListener("pointercancel", soltar);
+      area.addEventListener("wheel", (e) => { e.preventDefault(); z = Math.min(4, Math.max(1, z * (e.deltaY < 0 ? 1.08 : 0.92))); zoom.value = z; aplicar(); }, { passive: false });
+      zoom.oninput = () => { z = +zoom.value; aplicar(); };
+      const fechar = (v) => { tela.remove(); URL.revokeObjectURL(url); window.removeEventListener("resize", medir); resolver(v); };
+      tela.querySelector(".rc-cancelar").onclick = () => fechar(null);
+      tela.querySelector(".rc-ok").onclick = async () => {
+        const s = base * z, altura = Math.round(largura / prop);
+        const sx = img.naturalWidth / 2 - (W / 2 + x) / s, sy = img.naturalHeight / 2 - (H / 2 + y) / s;
+        const c = document.createElement("canvas"); c.width = largura; c.height = altura;
+        const ctx = c.getContext("2d"); ctx.imageSmoothingQuality = "high";
+        if (forma === "arredondado") {        // cantos arredondados de verdade (transparentes)
+          const r = largura * 0.22; ctx.beginPath(); ctx.moveTo(r, 0); ctx.arcTo(largura, 0, largura, altura, r); ctx.arcTo(largura, altura, 0, altura, r); ctx.arcTo(0, altura, 0, 0, r); ctx.arcTo(0, 0, largura, 0, r); ctx.closePath(); ctx.clip();
+        }
+        ctx.drawImage(img, sx, sy, W / s, H / s, 0, 0, largura, altura);
+        let blob = await new Promise((ok) => c.toBlob(ok, "image/webp", 0.85));
+        if (!blob || blob.type !== "image/webp") blob = await new Promise((ok) => c.toBlob(ok, forma === "arredondado" ? "image/png" : "image/jpeg", 0.88));
+        fechar(blob);
+      };
+      window.addEventListener("resize", medir);
+      requestAnimationFrame(medir);
+    });
+  }
+
+  // ---------- Cor e foto da igreja ----------
+  const COR_PADRAO = "#2b4c9b";
+  const corIgreja = (ig) => (ig && /^#[0-9a-f]{6}$/i.test(ig.cor || "") ? ig.cor : COR_PADRAO);
+  function tom(hex, alfa) {                     // "#2b4c9b", .15  →  "rgba(43,76,155,.15)"
+    const h = (/^#[0-9a-f]{6}$/i.test(hex || "") ? hex : COR_PADRAO).slice(1);
+    return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${alfa})`;
+  }
+  const estiloIgreja = (ig) => `--cor:${corIgreja(ig)};--cor-claro:${tom(corIgreja(ig), 0.13)};--cor-medio:${tom(corIgreja(ig), 0.28)}`;
+  // Quadradinho da igreja: a foto, ou a cor com ⛪
+  function icoIgreja(ig, cls = "") {
+    return ig?.foto_url ? `<div class="ico-igreja ${cls}" style="background-image:url('${esc(ig.foto_url)}');${estiloIgreja(ig)}"></div>`
+      : `<div class="ico-igreja ${cls}" style="background:linear-gradient(135deg, ${corIgreja(ig)}, ${tom(corIgreja(ig), 0.75)});${estiloIgreja(ig)}">⛪</div>`;
+  }
+
+  // ---------- Aniversário (só dia e mês, "MM-DD") ----------
+  const MESES_N = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  function seletorAniversario(valor) {
+    const [m, d] = (valor || "").split("-");
+    return `<div class="aniv-sel"><div class="entrada-campo"><select data-aniv="d" class="sel"><option value="">Dia</option>
+      ${Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, "0")).map((x) => `<option ${x === d ? "selected" : ""}>${x}</option>`).join("")}</select></div>
+      <div class="entrada-campo"><select data-aniv="m" class="sel"><option value="">Mês</option>
+      ${MESES_N.map((x, i) => { const v = String(i + 1).padStart(2, "0"); return `<option value="${v}" ${v === m ? "selected" : ""}>${x}</option>`; }).join("")}</select></div></div>`;
+  }
+  // devolve "MM-DD", "" (não informado) ou null (incompleto/inválido)
+  function lerAniversario(el) {
+    const d = el.querySelector('[data-aniv="d"]').value, m = el.querySelector('[data-aniv="m"]').value;
+    if (!d && !m) return "";
+    if (!d || !m) return null;
+    const max = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][+m - 1];
+    return +d <= max ? `${m}-${d}` : null;
+  }
+  const aniversarioBonito = (v) => (v ? `${+v.slice(3)} de ${MESES_N[+v.slice(0, 2) - 1]}` : "");
+  const hojeMMDD = () => { const d = new Date(); return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
   // ---------- Datas ----------
   const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
   const DIAS_CURTOS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -292,7 +391,7 @@ const UI = (() => {
 
   return { proximas, horarioNoDia, descreverDia, descreverHorario, ORDINAIS, $, $$, esc, iniciais, aviso, carregando, folha, confirmar, painel,
     soNumeros, mascaraHora, lerHora, formatarTelefone, telefoneBonito, mascaraTelefone, telefoneValido,
-    pin, escolherFoto, fotoParaWebp, DIAS, DIAS_CURTOS, MESES, MESES_CURTOS, hora, isoData, quando };
+    pin, escolherFoto, fotoParaWebp, recortar, seletorAniversario, lerAniversario, aniversarioBonito, hojeMMDD, corIgreja, tom, estiloIgreja, icoIgreja, DIAS, DIAS_CURTOS, MESES, MESES_CURTOS, hora, isoData, quando };
 })();
 
 /* Ícones (SVG simples, sem bibliotecas) */

@@ -158,6 +158,7 @@ const Gerador = (() => {
         let n = 0; for (const s of lst) { if (s.presenca === true) break; if (s.presenca === false || s.naoConfirmado) n++; } return n;
       }));
       u.porMes = {}; u.dias = new Set();   // vezes por mês (aaaa-mm) e dias já escalados
+      u.prioridade = u.membros.some((m) => (dados.prioridade || new Set()).has(m.id));
     }
 
     // Eventos do mês escolhidos à mão contam para o limite e para o "mesmo dia"
@@ -203,6 +204,7 @@ const Gerador = (() => {
             if (u.ultimaIgreja && u.ultimaIgreja === c.igreja_id) p -= 15;
             p -= 4 * Math.min(u.faltasSeguidas, 5);
             if (relaxar && vezes >= limite) p -= 200;
+            if (u.prioridade) p += 80;                   // foi substituído(a) numa troca: entra primeiro
             return p + aleatorio() * 3;
           };
           let melhor = null, melhorP = -Infinity, passouLimite = false;

@@ -160,7 +160,7 @@ function telaNovaSenha() {
    ESTRUTURA (menu lateral)
    --------------------------------------------------------------------- */
 const SECOES = [
-  ["painel", "📊", "Painel"], ["escala", "🗓️", "Escala"], ["membros", "👥", "Membros"], ["assiduidade", "📈", "Assiduidade"],
+  ["painel", "📊", "Painel"], ["escala", "🗓️", "Escala"], ["membros", "👥", "Membros"], ["assiduidade", "📈", "Assiduidade"], ["aniversarios", "🎂", "Aniversariantes"],
   ["igrejas", "⛪", "Igrejas"], ["eventos", "🎉", "Eventos e festas"], ["historico", "🕘", "Histórico"], ["config", "⚙️", "Configurações"]
 ];
 
@@ -217,7 +217,7 @@ function ir(secao) {
   const el = $("#secao");
   el.innerHTML = `<div class="aba" id="sec"></div>`;
   window.scrollTo({ top: 0 });
-  ({ painel: secPainel, membros: secMembros, igrejas: secIgrejas, eventos: secEventos, assiduidade: secAssiduidade,
+  ({ painel: secPainel, membros: secMembros, igrejas: secIgrejas, eventos: secEventos, assiduidade: secAssiduidade, aniversarios: secAniversarios,
      escala: secEscala, historico: secHistorico, config: secConfig })[secao]($("#sec"));
 }
 const recarregarSecao = async () => { await carregar(); ir(E.secao); };
@@ -275,6 +275,31 @@ function secPainel(el) {
   </div>`;
   $$("[data-ir]", el).forEach((b) => (b.onclick = () => ir(b.dataset.ir)));
   $$("[data-f]", el).forEach((b) => (b.onclick = () => { E.filtro = b.dataset.f; ir("membros"); }));
+  // Quem não pode ir e ainda não conseguiu troca (carrega em segundo plano)
+  q(sb.from("alocacoes").select("*, celebracoes(*)").eq("nao_pode", true)).then((lst) => {
+    const hoje = hojeISO();
+    const pend = (lst || []).filter((a) => a.celebracoes && a.celebracoes.data >= hoje)
+      .sort((x, y) => (x.celebracoes.data + x.celebracoes.hora_inicio).localeCompare(y.celebracoes.data + y.celebracoes.hora_inicio));
+    if (!pend.length || E.secao !== "painel") return;
+    const box = document.createElement("div");
+    box.className = "cartao nao-pode-painel";
+    box.innerHTML = `<h3>🙋 Não podem ir e ainda sem troca <span class="chip vinho" style="margin-left:auto">${pend.length}</span></h3>
+      ${pend.map((a) => {
+        const c = a.celebracoes, u = unidadeDe(a), tel = u?.membros?.[0]?.telefone;
+        return `<div class="pessoa">${avatarUnidade(u)}<div class="txt"><b>${esc(nomeUnidade(a))}</b>
+          <small>${esc(c.titulo)} · ${dataBonita(c.data)} · ${UI.hora(c.hora_inicio)}</small></div>
+          ${tel ? `<a class="icone-btn" href="https://wa.me/${esc(tel)}" target="_blank" rel="noopener" title="WhatsApp">💬</a>` : ""}
+          <button class="icone-btn" data-ver="${c.data}" title="Trocar na escala">🔁</button></div>`;
+      }).join("")}
+      <p class="dica" style="margin:8px 4px 0">Toque em 🔁 para abrir a escala e trocar a pessoa, ou em 💬 para falar com ela.</p>`;
+    el.querySelector(".numeros")?.after(box);
+    box.querySelectorAll("[data-ver]").forEach((b) => (b.onclick = () => {
+      const [ano, mes] = b.dataset.ver.split("-").map(Number);
+      const esc_ = (E.escalas || []).find((x) => x.ano === ano && x.mes === mes);
+      ESC.ano = esc_ ? ano : ESC.ano; ESC.mes = esc_ ? mes : ESC.mes;
+      ir("escala");
+    }));
+  }).catch(() => {});
   // Alerta de assiduidade (carrega em segundo plano)
   carregarEtapa5().then(() => {
     const est = estatisticas();
@@ -442,7 +467,8 @@ function desenharFicha(el, id, salvo, fecharPainel) {
       $$("[data-c]", f).forEach((b) => (b.onclick = async () => {
         const arq = await UI.escolherFoto(b.dataset.c === "1"); if (!arq) return; fechar();
         try {
-          const blob = await UI.fotoParaWebp(arq);
+          const blob = await UI.recortar(arq, { forma: "circulo", titulo: `Foto de ${m.apelido}` });
+          if (!blob) return;
           const caminho = `membros/${m.id}.${blob.type === "image/webp" ? "webp" : "jpg"}`;
           await q(sb.storage.from("fotos").upload(caminho, blob, { upsert: true, contentType: blob.type }));
           const url = sb.storage.from("fotos").getPublicUrl(caminho).data.publicUrl + "?v=" + Date.now();
@@ -586,8 +612,8 @@ function secIgrejas(el) {
       <button class="btn btn-primario" id="nova">+ Nova igreja</button></div>
     <div class="entra-lista grade-2">${E.igrejas.map((ig) => {
       const hs = (ig.horarios || []).sort((a, b) => a.dia_semana - b.dia_semana || a.hora_inicio.localeCompare(b.hora_inicio));
-      return `<div class="cartao" style="cursor:pointer;${ig.ativa ? "" : "opacity:.6"}" data-id="${ig.id}">
-        <div class="igreja-cabeca"><div class="ico">⛪</div><div class="txt"><b>${esc(ig.nome)}</b><small>${esc(ig.endereco || "Sem endereço")}</small></div>
+      return `<div class="cartao" style="cursor:pointer;border-left:6px solid ${UI.corIgreja(ig)};${ig.ativa ? "" : "opacity:.6"}" data-id="${ig.id}">
+        <div class="igreja-cabeca">${UI.icoIgreja(ig)}<div class="txt"><b>${esc(ig.nome)}</b><small>${esc(ig.endereco || "Sem endereço")}</small></div>
           ${ig.ativa ? "" : `<span class="chip vinho">Inativa</span>`}</div>
         <div class="horarios">${hs.map((h) => `<span class="chip ${h.ativo ? "" : "vinho"}">${UI.descreverHorario(h, true)} · ${h.vagas_casal}💍 ${h.vagas_jovem}🙋</span>`).join("") || `<span class="chip vinho">Sem horários</span>`}</div>
       </div>`;
@@ -602,11 +628,16 @@ function formIgreja(ig, aoFim) {
     <div class="campo"><label>Endereço / local</label><div class="entrada-campo"><input id="ie" value="${esc(ig?.endereco || "")}" placeholder="Rua, bairro"></div></div>
     <div class="campo"><label>Link do Google Maps</label><div class="entrada-campo"><input id="im" value="${esc(ig?.maps_url || "")}" placeholder="https://maps.app.goo.gl/..."></div>
       <p class="dica" data-fixa="1">No Maps: abra o local → Compartilhar → Copiar link.</p></div>
+    <div class="campo"><label>Cor da igreja</label>
+      <label class="cor-escolha"><input type="color" id="icor" value="${UI.corIgreja(ig)}"><span class="cor-amostra" id="iamostra" style="background:${UI.corIgreja(ig)}"></span>
+        <span><b>Toque para escolher qualquer cor</b><small id="ihex">${UI.corIgreja(ig)}</small></span></label>
+      <p class="dica" data-fixa="1">Aparece na aba Igrejas, na escala e no PDF.</p></div>
     <button class="btn btn-primario btn-bloco" id="is">${ig ? "Salvar" : "Cadastrar"}</button>`, {
     aoAbrir: (f, fechar) => {
       setTimeout(() => $("#in", f).focus(), 350);
+      $("#icor", f).oninput = (e) => { $("#iamostra", f).style.background = e.target.value; $("#ihex", f).textContent = e.target.value; };
       $("#is", f).onclick = () => UI.carregando($("#is", f), async () => {
-        const dados = { nome: $("#in", f).value.trim(), endereco: $("#ie", f).value.trim() || null, maps_url: $("#im", f).value.trim() || null };
+        const dados = { nome: $("#in", f).value.trim(), endereco: $("#ie", f).value.trim() || null, maps_url: $("#im", f).value.trim() || null, cor: $("#icor", f).value };
         if (!dados.nome) return UI.aviso("Escreva o nome da igreja.", "erro");
         if (dados.maps_url && !/^https?:\/\//.test(dados.maps_url)) return UI.aviso("O link do Maps precisa começar com https://", "erro");
         try {
@@ -614,7 +645,7 @@ function formIgreja(ig, aoFim) {
           else { const [n] = await q(sb.from("igrejas").insert(dados).select()); ig = n; registrar("Igreja cadastrada", dados.nome); }
           fechar(); await carregar(); if (E.secao === "igrejas") ir("igrejas");
           aoFim ? aoFim() : painelIgreja(ig.id);
-        } catch (e) { UI.aviso(e.message, "erro"); }
+        } catch (e) { UI.aviso(/cor/.test(e.message) ? "Rode o arquivo banco/etapa8_igrejas_aniversarios.sql no Supabase primeiro." : e.message, "erro"); }
       });
     }
   });
@@ -633,8 +664,12 @@ function desenharIgreja(el, id, salvo, fecharPainel) {
   const reabrir = async (msg) => { await carregar(); if (msg) UI.aviso(msg, "ok"); salvo(); desenharIgreja(el, id, salvo, fecharPainel); if (E.secao === "igrejas") ir("igrejas"); };
 
   el.innerHTML = `<div class="entra-lista">
-    <div class="cartao">
-      <div class="igreja-cabeca"><div class="ico">⛪</div><div class="txt"><b>${esc(ig.nome)}</b><small>${esc(ig.endereco || "Sem endereço")}</small></div>
+    <div class="cartao" style="border-top:5px solid ${UI.corIgreja(ig)}">
+      ${UI.icoIgreja(ig, "grande")}
+      <div class="acoes" style="margin:10px 0 14px"><button class="btn btn-claro btn-sm" id="foto-igreja">📷 ${ig.foto_url ? "Trocar foto" : "Colocar foto"}</button>
+        ${ig.foto_url ? `<button class="btn btn-fantasma btn-sm" id="tirar-foto-igreja">Tirar foto</button>` : ""}</div>
+      <div class="igreja-cabeca"><div class="txt"><b>${esc(ig.nome)}</b><small>${esc(ig.endereco || "Sem endereço")}</small>
+        <div class="chips"><span class="chip" style="background:${UI.tom(UI.corIgreja(ig), .13)};color:${UI.corIgreja(ig)}">● Cor da igreja</span></div></div>
         <button class="icone-btn" id="editar">✏️</button></div>
       ${ig.maps_url ? `<a class="btn btn-claro btn-bloco btn-sm" style="margin-top:12px" href="${esc(ig.maps_url)}" target="_blank" rel="noopener">📍 Testar link do Maps</a>` : `<p class="dica" style="margin:10px 0 0">Sem link do Maps.</p>`}
       <div class="item" style="cursor:default;margin-top:8px"><span class="ico">🔧</span><span class="txt"><b>Igreja ativa</b><small>Desligue se estiver em reforma — sai das escalas</small></span>
@@ -659,6 +694,21 @@ function desenharIgreja(el, id, salvo, fecharPainel) {
   </div>`;
 
   $("#editar", el).onclick = () => formIgreja(ig, () => reabrir("Salvo!"));
+  $("#foto-igreja", el).onclick = async () => {
+    const arq = await UI.escolherFoto(false); if (!arq) return;
+    const blob = await UI.recortar(arq, { forma: "capa", largura: 960, titulo: `Foto: ${ig.nome}` });
+    if (!blob) return;
+    try {
+      UI.aviso("Enviando foto...");
+      const caminho = `igrejas/${ig.id}-${Date.now()}.${blob.type === "image/webp" ? "webp" : "jpg"}`;
+      await q(sb.storage.from("fotos").upload(caminho, blob, { contentType: blob.type }));
+      const url = sb.storage.from("fotos").getPublicUrl(caminho).data.publicUrl;
+      await q(sb.from("igrejas").update({ foto_url: url }).eq("id", ig.id));
+      registrar("Foto da igreja alterada", ig.nome); reabrir("Foto salva!");
+    } catch (e) { UI.aviso(/foto_url/.test(e.message) ? "Rode o arquivo banco/etapa8_igrejas_aniversarios.sql no Supabase primeiro." : e.message, "erro"); }
+  };
+  const tf = $("#tirar-foto-igreja", el);
+  if (tf) tf.onclick = async () => { try { await q(sb.from("igrejas").update({ foto_url: null }).eq("id", ig.id)); registrar("Foto da igreja removida", ig.nome); reabrir("Foto removida."); } catch (e) { UI.aviso(e.message, "erro"); } };
   $("#ativa", el).onchange = async (e) => {
     try { await q(sb.from("igrejas").update({ ativa: e.target.checked }).eq("id", ig.id)); registrar(e.target.checked ? "Igreja ativada" : "Igreja inativada", ig.nome); reabrir(); }
     catch (err) { e.target.checked = !e.target.checked; UI.aviso(err.message, "erro"); }
@@ -889,8 +939,9 @@ async function secConfig(el) {
   $("#trocar-logo", el).onclick = async () => {
     const arq = await UI.escolherFoto(false); if (!arq) return;
     try {
+      const blob = await UI.recortar(arq, { forma: "arredondado", largura: 512, titulo: "Logo" });
+      if (!blob) return;
       UI.aviso("Enviando logo...");
-      const blob = await UI.fotoParaWebp(arq, 512, 0.9, false);
       const caminho = `sistema/logo-${Date.now()}.${blob.type === "image/webp" ? "webp" : "png"}`;
       await q(sb.storage.from("fotos").upload(caminho, blob, { contentType: blob.type }));
       const url = sb.storage.from("fotos").getPublicUrl(caminho).data.publicUrl;
@@ -901,8 +952,9 @@ async function secConfig(el) {
   $("#trocar-paroquia", el).onclick = async () => {
     const arq = await UI.escolherFoto(false); if (!arq) return;
     try {
+      const blob = await UI.recortar(arq, { forma: "arredondado", largura: 256, titulo: "Logo da paróquia" });
+      if (!blob) return;
       UI.aviso("Enviando logo da paróquia...");
-      const blob = await UI.fotoParaWebp(arq, 256, 0.9, false);
       const caminho = `sistema/paroquia-${Date.now()}.${blob.type === "image/webp" ? "webp" : "png"}`;
       await q(sb.storage.from("fotos").upload(caminho, blob, { contentType: blob.type }));
       const url = sb.storage.from("fotos").getPublicUrl(caminho).data.publicUrl;

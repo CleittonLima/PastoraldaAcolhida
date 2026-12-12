@@ -77,7 +77,7 @@ function cartaoCelebracao(c, alocs, { editavel = true, mostrarTrava = true } = {
       `<button class="vaga vazia" data-add="${c.id}" data-vaga="${vaga}" ${editavel ? "" : "disabled"}>+ Escolher ${vaga === "casal" ? "casal/família" : "jovem"}</button>`).join("");
     return total ? `<div class="vagas-tipo"><small>${vaga === "casal" ? "💍 Casais/famílias" : "🙋 Jovens"} · ${ocupadas.length}/${total}</small>${linhas}${botoes}</div>` : "";
   };
-  return `<div class="cel-card ${tipo}" data-cel="${c.id}">
+  return `<div class="cel-card ${tipo}" data-cel="${c.id}" style="${UI.estiloIgreja(E.igrejas.find((i) => i.id === c.igreja_id))}">
     <div class="cel-cab">
       <div class="cel-data ${tipo === "festa" ? "hoje" : ""}"><b>${+c.data.slice(8)}</b><small>${UI.MESES_CURTOS[+c.data.slice(5, 7) - 1]}</small></div>
       <div class="cel-info"><b>${esc(c.titulo)}</b><small>${dataBonita(c.data)} · ${UI.hora(c.hora_inicio)}${c.local ? " · " + esc(c.local) : ""}</small></div>
@@ -241,7 +241,8 @@ async function abrirEditor(el) {
     <div class="escala-topo cartao">
       <div class="escala-status"><span class="chip ${pub ? "verde" : "ouro"}">${pub ? "✅ Publicada" : "✏️ Rascunho"}</span>
         <b>${cap(nomeMes)}</b><small>${ESC.cels.length} celebrações · ${vagasOk}/${vagasTot} vagas preenchidas</small></div>
-      <button class="btn btn-ouro btn-bloco btn-sm" id="baixar" style="margin-top:12px">📄 Baixar PDF ou imagem</button>
+      <div class="acoes" style="margin-top:12px;flex-wrap:wrap"><button class="btn btn-ouro btn-sm" id="baixar">📄 PDF ou imagem</button>
+        <button class="btn btn-claro btn-sm" id="texto">📋 Copiar como texto</button></div>
       ${anterior ? `<p class="dica" style="margin:8px 0 0">Mês anterior: só o coordenador vê. Dá para corrigir a presença.</p>` : `
       <div class="acoes" style="flex-wrap:wrap;margin-top:12px">
         <button class="btn btn-claro btn-sm" id="regerar">🔄 Gerar de novo</button>
@@ -261,6 +262,7 @@ async function abrirEditor(el) {
 
   const b = (id) => $("#" + id, el);
   b("baixar").onclick = () => UI.carregando(b("baixar"), () => baixarEscala(nomeMes, !pub));
+  b("texto").onclick = () => UI.carregando(b("texto"), () => escalaEmTexto());
   if (b("regerar")) b("regerar").onclick = async () => {
     if (!(await UI.confirmar("Gerar de novo?", "Quem está 🔒 travado fica. O resto é escolhido de novo.", "Gerar de novo"))) return;
     UI.carregando(b("regerar"), () => gerar(el));
@@ -294,10 +296,47 @@ async function baixarEscala(nomeMes, rascunho) {
     const cels = todas.map((c) => ({
       data: c.data, hora_inicio: c.hora_inicio, titulo: c.titulo, local: c.local,
       tipo: c.festividade_id ? "festa" : c.evento_id ? "evento" : "missa", vagas_casal: c.vagas_casal, vagas_jovem: c.vagas_jovem,
+      cor: UI.corIgreja(E.igrejas.find((i) => i.id === c.igreja_id)),
       casais: (c.alocacoes || []).filter((a) => a.tipo_vaga === "casal").map((a) => ({ nome: nomeUnidade(a) })),
       jovens: (c.alocacoes || []).filter((a) => a.tipo_vaga === "jovem").map((a) => ({ nome: nomeUnidade(a) }))
     }));
     PDFEscala.abrir({ titulo: `${cap(MESES_NOME[ESC.mes - 1])}|${ESC.ano}`, cels, config: E.config, rascunho, arquivo: `Escala ${cap(MESES_NOME[ESC.mes - 1])} ${ESC.ano}` });
+  } catch (e) { UI.aviso(e.message, "erro"); }
+}
+
+/* ---------- Escala em texto (para colar no grupo) ---------- */
+async function escalaEmTexto() {
+  const ym = `${ESC.ano}-${String(ESC.mes).padStart(2, "0")}`;
+  try {
+    const outras = await q(sb.from("celebracoes").select("*, alocacoes(*)").or(`escala_id.is.null,escala_id.neq.${ESC.escala.id}`)
+      .gte("data", `${ym}-01`).lte("data", UI.isoData(new Date(ESC.ano, ESC.mes, 0))));
+    const todas = [...ESC.cels.map((c) => ({ ...c, alocacoes: ESC.alocs.filter((a) => a.celebracao_id === c.id) })), ...outras]
+      .sort((a, b) => (a.data + a.hora_inicio).localeCompare(b.data + b.hora_inicio));
+    const linhas = [`🗓️ *ESCALA DE ${MESES_NOME[ESC.mes - 1].toUpperCase()} ${ESC.ano}*`, `_${E.config?.nome_sistema || "Pastoral da Acolhida"}_`, ""];
+    for (const c of todas) {
+      const d = new Date(c.data + "T12:00");
+      const selo = c.festividade_id ? "🎉 " : c.evento_id ? "⭐ " : "";
+      linhas.push(`${selo}*${UI.DIAS_CURTOS[d.getDay()]}, ${c.data.slice(8)}/${c.data.slice(5, 7)} · ${UI.hora(c.hora_inicio)} — ${c.titulo}*`);
+      const cas = (c.alocacoes || []).filter((a) => a.tipo_vaga === "casal").map(nomeUnidade);
+      const jov = (c.alocacoes || []).filter((a) => a.tipo_vaga === "jovem").map(nomeUnidade);
+      if (cas.length) linhas.push(`💍 ${cas.join(" | ")}`);
+      if (jov.length) linhas.push(`🙋 ${jov.join(", ")}`);
+      if (!cas.length && !jov.length) linhas.push("_(a definir)_");
+      linhas.push("");
+    }
+    if (E.config?.frase_rodape) linhas.push(`✦ ${E.config.frase_rodape}`);
+    const texto = linhas.join("\n").trim();
+    UI.folha(`<h3>Escala em texto 📋</h3><p class="sub">Pronto para colar no grupo. No WhatsApp, os *asteriscos* viram negrito.</p>
+      <textarea class="texto-escala" id="tx" readonly>${esc(texto)}</textarea>
+      <div class="acoes"><button class="btn btn-claro" id="cp">📋 Copiar</button><button class="btn btn-verde" id="wa">💬 Mandar no WhatsApp</button></div>`, {
+      aoAbrir: (f) => {
+        $("#cp", f).onclick = async () => { try { await navigator.clipboard.writeText(texto); UI.aviso("Copiado! Cole no grupo.", "ok"); } catch (e) { $("#tx", f).select(); UI.aviso("Segure no texto e copie.", "erro"); } };
+        $("#wa", f).onclick = async () => {
+          if (navigator.share) { try { await navigator.share({ text: texto }); return; } catch (e) { if (e.name === "AbortError") return; } }
+          window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, "_blank");
+        };
+      }
+    });
   } catch (e) { UI.aviso(e.message, "erro"); }
 }
 
@@ -340,10 +379,18 @@ async function gerar(el) {
       if (t.length) travadas[chaveCelebracao(c)] = t;
     }
 
+    // Quem foi substituído(a) numa troca nos últimos 75 dias ganha prioridade
+    let prioridade = new Set();
+    try {
+      const desde = new Date(); desde.setDate(desde.getDate() - 75);
+      const subs = await q(sb.from("trocas").select("solicitante_id, respondida_em").eq("status", "aceita").is("alocacao_destino", null).gte("respondida_em", desde.toISOString()));
+      prioridade = new Set(subs.map((t) => t.solicitante_id));
+    } catch (e) { }
+
     const plano = Gerador.celebracoesDoMes(ano, mes, { igrejas: E.igrejas, excecoes: E.excecoes, festividades: E.festas, ajustes: E.ajustes, festaDiasJaGerados });
     const r = Gerador.escalar(plano, {
       membros: E.membros, grupos: E.grupos, dependentes: E.dependentes, disp: E.disp, festaInd: E.festaInd,
-      historico, igrejas: E.igrejas, limite: E.config?.limite_mensal || 2, travadas, extras
+      historico, igrejas: E.igrejas, limite: E.config?.limite_mensal || 2, travadas, extras, prioridade
     });
 
     // Salva: celebrações que sumiram saem; as que ficam perdem só as alocações não travadas
@@ -769,5 +816,82 @@ function painelAssiduidade(id, aoMudar) {
       })));
     };
     desenhar();
+  });
+}
+
+
+/* =====================================================================
+   ANIVERSARIANTES
+   ===================================================================== */
+let MES_ANIV = null;
+function listaAniversariantes(mes) {        // mes = "MM"
+  const lst = [];
+  for (const m of E.membros) if (m.aniversario && m.aniversario.slice(0, 2) === mes && m.ativo)
+    lst.push({ id: "m:" + m.id, nome: m.apelido, completo: m.nome_completo, foto: m.foto_url, dia: m.aniversario, tel: m.telefone, membro: m });
+  for (const f of E.dependentes) if (f.aniversario && f.aniversario.slice(0, 2) === mes) {
+    const pai = membro(f.responsavel_id);
+    lst.push({ id: "d:" + f.id, nome: f.apelido, completo: f.nome_completo, foto: null, dia: f.aniversario, de: pai ? `filho(a) de ${pai.apelido}` : "", tel: pai?.telefone });
+  }
+  return lst.sort((a, b) => a.dia.localeCompare(b.dia) || a.nome.localeCompare(b.nome));
+}
+
+function secAniversarios(el) {
+  const hoje = UI.hojeMMDD();
+  const atual = hoje.slice(0, 2), prox = String(+atual % 12 + 1).padStart(2, "0");
+  if (!MES_ANIV) MES_ANIV = atual;
+  const lst = listaAniversariantes(MES_ANIV);
+  const nomeMes = (m) => cap(MESES_NOME[+m - 1]);
+  el.innerHTML = `<div class="filtros">
+      <button class="tag ${MES_ANIV === atual ? "on" : ""}" data-m="${atual}">${nomeMes(atual)} (este mês)</button>
+      <button class="tag ${MES_ANIV === prox ? "on" : ""}" data-m="${prox}">${nomeMes(prox)}</button></div>
+    <div class="alerta" style="background:var(--azul-50);color:var(--azul-800)"><span class="ico">💡</span><span>Os membros colocam o aniversário (só dia e mês) no perfil, e o dos filhos também. Toque em <b>Enviar no grupo</b> para gerar a imagem de parabéns.</span></div>
+    <div class="cartao">${lst.length ? lst.map((p) => `<div class="pessoa ${p.dia === hoje ? "aniv-hoje" : ""}">
+        <div class="avatar sm" ${p.foto ? `style="background-image:url('${esc(p.foto)}')"` : ""}>${p.foto ? "" : UI.iniciais(p.nome)}</div>
+        <div class="txt"><b>${esc(p.nome)}${p.dia === hoje ? " 🎉" : ""}</b><small>${esc(UI.aniversarioBonito(p.dia))}${p.de ? " · " + esc(p.de) : ""}${p.dia === hoje ? " · <b>hoje!</b>" : ""}</small></div>
+        <button class="btn ${p.dia === hoje ? "btn-ouro" : "btn-claro"} btn-sm" data-p="${p.id}">📤 Enviar</button></div>`).join("")
+      : `<div class="vazio"><div class="ico">🎂</div><b>Nenhum aniversariante em ${nomeMes(MES_ANIV).toLowerCase()}</b>Quando os membros colocarem as datas, eles aparecem aqui.</div>`}</div>`;
+  $$("[data-m]", el).forEach((b) => (b.onclick = () => { MES_ANIV = b.dataset.m; secAniversarios(el); }));
+  $$("[data-p]", el).forEach((b) => (b.onclick = () => enviarParabens(lst.find((x) => x.id === b.dataset.p))));
+}
+
+function enviarParabens(p) {
+  const modelo = E.config?.frase_aniversario || "Feliz aniversário, {nome}! 🎉 Que Deus abençoe sua vida com paz, saúde e muita alegria. Obrigado por fazer parte da Pastoral da Acolhida! 💙";
+  UI.folha(`<h3>🎂 Parabéns para ${esc(p.nome)}</h3><p class="sub">Confira a imagem, ajuste a frase se quiser e envie no grupo.</p>
+    <div class="previa-aniv" id="prev"><div class="esqueleto" style="width:100%;aspect-ratio:1"></div></div>
+    <div class="campo" style="margin-top:12px"><label>Frase</label><div class="entrada-campo" style="padding:8px 12px"><textarea id="fr" rows="4" style="width:100%;border:0;outline:0;resize:vertical;font-size:15px;background:transparent">${esc(modelo.replace(/\{nome\}/g, p.nome))}</textarea></div></div>
+    <div class="acoes" style="flex-wrap:wrap"><button class="btn btn-claro btn-sm" id="atu">🔄 Atualizar imagem</button><button class="btn btn-fantasma btn-sm" id="padrao">Salvar frase como padrão</button></div>
+    <button class="btn btn-verde btn-bloco" id="env" style="margin-top:10px">💬 Enviar no grupo</button>`, {
+    aoAbrir: (f, fechar) => {
+      let blob = null;
+      const gerarImg = async () => {
+        $("#prev", f).innerHTML = `<div class="esqueleto" style="width:100%;aspect-ratio:1"></div>`;
+        try {
+          blob = await PDFEscala.cartaoAniversario({ nome: p.nome, foto: p.foto, frase: $("#fr", f).value.trim(), config: E.config });
+          $("#prev", f).innerHTML = `<img src="${URL.createObjectURL(blob)}" alt="Cartão de aniversário">`;
+        } catch (e) { $("#prev", f).innerHTML = `<p class="dica">Não deu para gerar a prévia: ${esc(e.message)}</p>`; }
+      };
+      gerarImg();
+      $("#atu", f).onclick = () => UI.carregando($("#atu", f), gerarImg);
+      $("#padrao", f).onclick = () => UI.carregando($("#padrao", f), async () => {
+        const t = $("#fr", f).value.trim().split(p.nome).join("{nome}");
+        if (!t.includes("{nome}")) return UI.aviso("A frase precisa ter o nome da pessoa para virar padrão.", "erro");
+        try { await q(sb.from("config").update({ frase_aniversario: t }).eq("id", 1)); E.config.frase_aniversario = t; registrar("Frase de aniversário alterada"); UI.aviso("Frase salva como padrão!", "ok"); }
+        catch (e) { UI.aviso(/frase_aniversario/.test(e.message) ? "Rode o arquivo banco/etapa8_igrejas_aniversarios.sql no Supabase primeiro." : e.message, "erro"); }
+      });
+      $("#env", f).onclick = () => UI.carregando($("#env", f), async () => {
+        if (!blob) await gerarImg();
+        if (!blob) return;
+        const texto = $("#fr", f).value.trim();
+        const arquivo = new File([blob], `Parabens ${p.nome}.png`, { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+          try { await navigator.share({ files: [arquivo], text: texto }); registrar("Parabéns enviado", p.nome); fechar(); return; } catch (e) { if (e.name === "AbortError") return; }
+        }
+        // computador: baixa a imagem e abre o WhatsApp com a frase
+        await PDFEscala.entregar(blob, `Parabens ${p.nome}.png`, false);
+        window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, "_blank");
+        UI.aviso("Imagem baixada. Anexe ela na conversa do grupo.", "ok");
+        registrar("Parabéns enviado", p.nome);
+      });
+    }
   });
 }

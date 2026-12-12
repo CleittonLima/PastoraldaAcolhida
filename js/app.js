@@ -258,7 +258,9 @@ function telaCadastro() {
       const pegar = async (camera) => {
         const arq = await UI.escolherFoto(camera);
         if (!arq) return;
-        dados.foto = await UI.fotoParaWebp(arq);
+        const recortada = await UI.recortar(arq, { forma: "circulo", titulo: "Sua foto" });
+        if (!recortada) return;
+        dados.foto = recortada;
         const prev = $("#previa");
         prev.style.backgroundImage = `url(${URL.createObjectURL(dados.foto)})`;
         prev.textContent = ""; prev.classList.remove("tem"); void prev.offsetWidth; prev.classList.add("tem");
@@ -410,9 +412,14 @@ async function montarFilhos(el) {
   el.innerHTML = `<div class="cartao">
     <h3>🧒 Filhos que servem com ${eu.grupo_id && eu.vinculo === "casal" ? "vocês" : "você"}</h3>
     <p class="passo-sub" style="margin:-6px 0 10px;font-size:13px">Só para quem ainda não tem conta no app.</p>
-    <div class="entra-lista">${filhos.map((f) => pessoaHTML(f, `<button class="btn btn-perigo btn-sm" data-del="${f.id}">Remover</button>`)).join("")}</div>
+    <div class="entra-lista">${filhos.map((f) => pessoaHTML({ ...f, nome_completo: f.nome_completo + (f.aniversario ? ` · 🎂 ${UI.aniversarioBonito(f.aniversario)}` : "") },
+      `<button class="icone-btn" data-aniv-filho="${f.id}" title="Aniversário">🎂</button><button class="btn btn-perigo btn-sm" data-del="${f.id}">Remover</button>`)).join("")}</div>
     <button class="btn btn-claro btn-bloco btn-sm" id="add-filho" style="margin-top:10px">+ ${filhos.length ? "Adicionar outro" : "Adicionar filho(a)"}</button>
   </div>`;
+  $$("[data-aniv-filho]", el).forEach((b) => (b.onclick = () => {
+    const fl = filhos.find((x) => x.id === b.dataset.anivFilho);
+    editarAniversario(`Aniversário de ${fl.apelido}`, fl.aniversario, async (v) => { await API.atualizarFilho(fl.id, { aniversario: v || null }); montarFilhos(el); });
+  }));
   $$("[data-del]", el).forEach((b) => (b.onclick = async () => {
     if (!(await UI.confirmar("Remover?", "Ele(a) deixa de aparecer junto com você na escala.", "Remover", "btn-perigo"))) return;
     try { await API.delFilho(b.dataset.del); montarFilhos(el); } catch (e) { UI.aviso(e.message, "erro"); }
@@ -420,6 +427,7 @@ async function montarFilhos(el) {
   $("#add-filho", el).onclick = () => UI.folha(`<h3>Adicionar filho(a)</h3><p class="sub">Ele(a) vai aparecer na escala junto com você.</p>
       <div class="campo"><label>Nome completo</label><div class="entrada-campo"><input id="fn"></div></div>
       <div class="campo"><label>Como quer ser chamado(a)?</label><div class="entrada-campo"><input id="fa" maxlength="30"></div></div>
+      <div class="campo" id="fan"><label>🎂 Aniversário (opcional)</label>${UI.seletorAniversario("")}</div>
       <button class="btn btn-primario btn-bloco" id="fs">Adicionar</button>`, {
     aoAbrir: (f, fechar) => {
       const n = $("#fn", f), a = $("#fa", f);
@@ -431,7 +439,9 @@ async function montarFilhos(el) {
         if (n.value.trim().split(/\s+/).length < 2) return UI.aviso("Escreva nome e sobrenome.", "erro");
         if (!a.value.trim()) return UI.aviso("Diga como quer ser chamado(a).", "erro");
         try {
-          await API.addFilho(eu.id, n.value.trim().replace(/\s+/g, " "), a.value.trim());
+          const aniv = UI.lerAniversario($("#fan", f));
+          if (aniv === null) return UI.aviso("Escolha o dia e o mês do aniversário (ou deixe os dois em branco).", "erro");
+          await API.addFilho(eu.id, n.value.trim().replace(/\s+/g, " "), a.value.trim(), aniv || null);
           if (eu.vinculo !== "casal" && eu.vinculo !== "familia") { await API.atualizarEu(eu.id, { vinculo: "familia" }); eu.vinculo = "familia"; }
           fechar(); UI.aviso("Adicionado(a)! 💙", "ok"); montarFilhos(el);
         } catch (e) { UI.aviso(e.message, "erro"); }
@@ -527,11 +537,12 @@ function abaInicio(el) {
   const prox = proximasCelebracoes();
 
   el.innerHTML = `<div class="entra-lista">
-    <section class="perfil-capa"><div class="perfil-linha">
+    <section class="perfil-capa ${ehMeuAniversario() ? "aniversario" : ""}"><div class="perfil-linha">
       <div class="avatar" ${eu.foto_url ? `style="background-image:url('${esc(eu.foto_url)}')"` : ""}>${eu.foto_url ? "" : UI.iniciais(eu.apelido)}</div>
-      <div><p class="ola">${saud},</p><h1>${esc(eu.apelido)}</h1>
+      <div><p class="ola">${ehMeuAniversario() ? "🎉 Parabéns," : saud + ","}</p><h1>${esc(eu.apelido)}</h1>
         <div class="chips"><span class="chip">${catTxt}</span>${eu.ativo ? "" : `<span class="chip">⏸️ Inativo</span>`}</div></div>
-    </div></section>
+    </div>${ehMeuAniversario() ? `<p class="frase-aniv">${esc(fraseAniversario(eu.apelido))}</p>` : ""}</section>
+    ${aniversariantesHojeHTML()}
 
     ${!eu.foto_url ? `<div class="alerta"><span class="ico">📸</span><span>Falta sua foto no perfil.</span><button class="btn btn-ouro btn-sm" id="por-foto">Adicionar</button></div>` : ""}
     ${!eu.ativo ? `<div class="alerta vinho"><span class="ico">⏸️</span><span>Você está inativo e não entra nas próximas escalas.</span></div>` : ""}
@@ -599,7 +610,7 @@ function celMembroHTML(c) {
     presenca = `<div class="presenca-box"><span>Você foi?</span><div class="pres" data-minha="${minhaAloc.id}">
       <button class="${minhaAloc.presenca === true ? "on sim" : ""}" data-v="true">✓</button><button class="${minhaAloc.presenca === false ? "on nao" : ""}" data-v="false">✕</button></div></div>`;
   }
-  return `<div class="cel-card ${t} ${minha ? "minha" : ""}">
+  return `<div class="cel-card ${t} ${minha ? "minha" : ""}" style="${UI.estiloIgreja(ig)}">
     ${minha ? `<span class="fita-voce">VOCÊ</span>` : ""}
     <div class="cel-cab">
       <div class="cel-data ${UI.quando(d) === "Hoje" ? "hoje" : ""}"><b>${d.getDate()}</b><small>${UI.MESES_CURTOS[d.getMonth()]}</small></div>
@@ -739,9 +750,10 @@ function pedirTroca(o, aoFim) {
     const ms = m.grupo_id ? estado.pubs.filter((x) => x.grupo_id === m.grupo_id) : [m];
     const comApp = ms.find((x) => x.tem_app);
     const cat = m.categoria || "jovem";
-    const datas = (estado.cels || []).filter((c) => c.data.slice(0, 7) === o.c.data.slice(0, 7) && (c.alocacoes || []).some((a) => (m.grupo_id ? a.grupo_id === m.grupo_id : a.membro_id === m.id)));
+    const dele = (c) => (c.alocacoes || []).some((a) => (m.grupo_id ? a.grupo_id === m.grupo_id : a.membro_id === m.id));
+    const datas = (estado.cels || []).filter((c) => dele(c) && fimCel(c) > new Date());   // só as que ainda vão acontecer
     unidades.push({ chave, nome: nomePorId(m.id), cat, alvo: comApp?.id || null, foto: ms.find((x) => x.foto_url)?.foto_url, datas,
-      mesmoDia: datas.some((c) => c.data === o.c.data) });
+      mesmoDia: (estado.cels || []).some((c) => c.data === o.c.data && dele(c)) });
   }
   const tipoVaga = (cat) => (cat === "jovem" ? "jovem" : "casal");
   UI.folha(`<h3>Pedir troca 🔁</h3><p class="sub">${esc(o.c.titulo)} · ${UI.quando(inicioCel(o.c))}, ${UI.hora(o.c.hora_inicio)}. Escolha quem combinou com você no grupo.</p>
@@ -758,7 +770,7 @@ function pedirTroca(o, aoFim) {
           const bloq = !u.alvo || u.mesmoDia;
           return `<button class="pessoa-btn" data-u="${u.chave}" ${bloq ? "disabled style='opacity:.45'" : ""}><div class="pessoa">
             <div class="avatar sm" ${u.foto ? `style="background-image:url('${esc(u.foto)}')"` : ""}>${u.foto ? "" : UI.iniciais(u.nome)}</div>
-            <div class="txt"><b>${esc(u.nome)}</b><small>${!u.alvo ? "Sem o app — peça ao coordenador" : u.mesmoDia ? "Já está escalado(a) nesse dia" : u.datas.length ? "Serve: " + u.datas.map(dataCurta).join(", ") : "Sem escala neste mês"}</small></div></div></button>`;
+            <div class="txt"><b>${esc(u.nome)}</b><small>${!u.alvo ? "Sem o app — peça ao coordenador" : u.mesmoDia ? "Já está escalado(a) nesse dia" : u.datas.length ? "Próximos dias: " + u.datas.slice(0, 3).map(dataCurta).join(" · ") + (u.datas.length > 3 ? ` <b>+${u.datas.length - 3}</b>` : "") : "Sem dias marcados"}</small></div></div></button>`;
         }).join("") || `<div class="vazio" style="padding:14px"><small>Ninguém nesta aba.</small></div>`;
         $$("[data-u]", f).forEach((b) => (b.onclick = async () => {
           const u = unidades.find((x) => x.chave === b.dataset.u);
@@ -797,12 +809,16 @@ function responderTroca(t, aoFim) {
       <div class="cel-info"><b>${esc(o.c.titulo)}</b><small>${UI.quando(inicioCel(o.c))} · ${UI.hora(o.c.hora_inicio)}</small></div></div></div>
     ${jaNoDia ? `<div class="alerta vinho"><span class="ico">⚠️</span><span>Você já está escalado(a) nesse dia, então não dá para aceitar.</span></div>` : `
     <p style="font-weight:700;margin:0 0 8px">${opcoes.length ? "Qual data sua você passa para essa pessoa?" : "Você não tem outra data para trocar."}</p>
-    <div class="opcoes" id="ops">${opcoes.map((x, i) => `<button class="opcao ${i === 0 ? "ativa" : ""}" data-d="${x.a.id}"><span class="ico">📅</span>
+    ${opcoes.length ? `<p class="dica" style="margin:-4px 2px 10px">Toque no dia que você quer passar. ${opcoes.length === 1 ? "Você só tem esse dia pela frente." : ""}</p>` : `<p class="dica" style="margin:-4px 2px 10px">Você vai no lugar da pessoa, e ela ganha prioridade na escala do próximo mês.</p>`}
+    <div class="opcoes" id="ops">${opcoes.map((x) => `<button class="opcao" data-d="${x.a.id}"><span class="ico">📅</span>
       <span><b>${esc(x.c.titulo)}</b><small>${UI.quando(inicioCel(x.c))} · ${UI.hora(x.c.hora_inicio)}</small></span></button>`).join("")}
       ${!opcoes.length ? `<button class="opcao ativa" data-d=""><span class="ico">🤝</span><span><b>Só substituir</b><small>Eu vou no lugar, sem passar data</small></span></button>` : ""}</div>`}
-    <div class="acoes"><button class="btn btn-perigo" id="recusar">Recusar</button>${jaNoDia ? "" : `<button class="btn btn-verde" id="aceitar">✅ Aceitar troca</button>`}</div>`, {
+    <div class="acoes"><button class="btn btn-perigo" id="recusar">Recusar</button>${jaNoDia ? "" : `<button class="btn btn-verde" id="aceitar" ${opcoes.length ? "disabled" : ""}>✅ Aceitar troca</button>`}</div>`, {
     aoAbrir: (f, fechar) => {
-      $$("#ops .opcao", f).forEach((b) => (b.onclick = () => $$("#ops .opcao", f).forEach((x) => x.classList.toggle("ativa", x === b))));
+      $$("#ops .opcao", f).forEach((b) => (b.onclick = () => {
+        $$("#ops .opcao", f).forEach((x) => x.classList.toggle("ativa", x === b));
+        const ac = $("#aceitar", f); if (ac) ac.disabled = false;
+      }));
       const ac = $("#aceitar", f);
       if (ac) ac.onclick = () => UI.carregando(ac, async () => {
         const destino = $("#ops .opcao.ativa", f)?.dataset.d || null;
@@ -877,7 +893,7 @@ function baixarMes(ym) {
   const nomeMes = UI.MESES[+ym.slice(5) - 1];
   const cels = (estado.cels || []).filter((c) => c.data.slice(0, 7) === ym).map((c) => ({
     data: c.data, hora_inicio: c.hora_inicio, titulo: c.titulo, local: c.local, tipo: tipoCel(c),
-    vagas_casal: c.vagas_casal, vagas_jovem: c.vagas_jovem,
+    vagas_casal: c.vagas_casal, vagas_jovem: c.vagas_jovem, cor: UI.corIgreja(estado.igrejas.find((i) => i.id === c.igreja_id)),
     casais: (c.alocacoes || []).filter((a) => a.tipo_vaga === "casal").map((a) => ({ nome: nomeAloc(a), eu: ehMinha(a) })),
     jovens: (c.alocacoes || []).filter((a) => a.tipo_vaga === "jovem").map((a) => ({ nome: nomeAloc(a), eu: ehMinha(a) }))
   }));
@@ -889,19 +905,104 @@ function baixarMes(ym) {
 function abaIgrejas(el) {
   const prox = proximasCelebracoes(50);
   const igs = estado.igrejas.filter((i) => i.ativa);
-  el.innerHTML = `<div class="entra-lista">
+  el.innerHTML = `<div class="grade-2">
     ${igs.length ? igs.map((ig) => {
       const hs = (ig.horarios || []).filter((h) => h.ativo).sort((a, b) => a.dia_semana - b.dia_semana || a.hora_inicio.localeCompare(b.hora_inicio));
       const p = prox.find((c) => c.igreja?.id === ig.id);
-      return `<div class="cartao">
-        <div class="igreja-cabeca"><div class="ico">⛪</div><div class="txt"><b>${esc(ig.nome)}</b>${ig.endereco ? `<small>${esc(ig.endereco)}</small>` : ""}</div></div>
-        <div class="horarios">${hs.map((h) => `<span class="chip">${UI.descreverHorario(h, true)}</span>`).join("") || `<span class="chip vinho">Sem horários</span>`}</div>
-        ${p ? `<p style="margin:0 0 12px;font-size:14px">Próxima: <b>${UI.quando(p.inicio)}, ${UI.hora(p.horario.hora_inicio)}</b></p>` : ""}
-        ${ig.maps_url ? `<a class="btn btn-claro btn-bloco btn-sm" href="${esc(ig.maps_url)}" target="_blank" rel="noopener">📍 Abrir no Maps</a>` : ""}
+      const cor = UI.corIgreja(ig);
+      return `<div class="cartao igreja-card" data-igreja="${ig.id}" style="${UI.estiloIgreja(ig)}">
+        <div class="capa" style="${ig.foto_url ? `background-image:url('${esc(ig.foto_url)}')` : `background:linear-gradient(135deg, ${cor}, ${UI.tom(cor, .7)})`}">${ig.foto_url ? "" : "⛪"}</div>
+        <div class="corpo"><b>${esc(ig.nome)}</b>${ig.endereco ? `<small>${esc(ig.endereco)}</small>` : ""}
+          <div class="horarios">${hs.map((h) => `<span class="chip cor">${UI.descreverHorario(h, true)}</span>`).join("") || `<span class="chip vinho">Sem horários</span>`}</div>
+          ${p ? `<p style="margin:0;font-size:14px">Próxima: <b>${UI.quando(p.inicio)}, ${UI.hora(p.horario.hora_inicio)}</b></p>` : ""}
+          <div class="ver">Ver detalhes ›</div></div>
       </div>`;
     }).join("") : `<div class="cartao"><div class="vazio"><div class="ico">⛪</div><b>Nenhuma igreja ainda</b>A coordenação vai cadastrar em breve.</div></div>`}
-    ${rodape()}
-  </div>`;
+  </div>${rodape()}`;
+  $$("[data-igreja]", el).forEach((c) => (c.onclick = () => paginaIgreja(c.dataset.igreja)));
+}
+
+// Página com tudo sobre a igreja
+function paginaIgreja(id) {
+  const ig = estado.igrejas.find((i) => i.id === id);
+  if (!ig) return;
+  const cor = UI.corIgreja(ig);
+  const hs = (ig.horarios || []).filter((h) => h.ativo).sort((a, b) => a.dia_semana - b.dia_semana || a.hora_inicio.localeCompare(b.hora_inicio));
+  // Próximas datas: missas fixas (próximas 6 semanas) + eventos e festas desta igreja
+  const agora = new Date(), dur = (estado.config?.duracao_padrao_min || 90) * 60000;
+  const exc = new Set((estado.excecoes || []).map((x) => `${x.horario_id}|${x.data}`));
+  const datas = [];
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(agora); d.setDate(d.getDate() + i);
+    for (const h of hs) {
+      if (!UI.horarioNoDia(h, d) || exc.has(`${h.id}|${UI.isoData(d)}`)) continue;
+      const [hh, mm] = h.hora_inicio.split(":"); const ini = new Date(d); ini.setHours(+hh, +mm, 0, 0);
+      if (ini.getTime() + dur > agora.getTime()) datas.push({ ini, titulo: "Missa", tipo: "missa" });
+    }
+  }
+  for (const ev of estado.eventos || []) if (ev.igreja_id === ig.id) { const [hh, mm] = ev.hora_inicio.split(":"); const ini = new Date(ev.data + "T00:00"); ini.setHours(+hh, +mm); if (ini > agora) datas.push({ ini, titulo: ev.titulo, tipo: "evento" }); }
+  for (const f of estado.festas || []) if (f.igreja_id === ig.id && f.data_fim >= UI.isoData(agora)) datas.push({ ini: new Date(f.data_inicio + "T" + f.hora_inicio.slice(0, 5)), titulo: `${f.titulo} (até ${f.data_fim.slice(8)}/${f.data_fim.slice(5, 7)})`, tipo: "festa" });
+  datas.sort((a, b) => a.ini - b.ini);
+  // Quem está escalado na próxima celebração desta igreja
+  const proxCel = (estado.cels || []).filter((c) => c.igreja_id === ig.id && fimCel(c) > agora).sort((a, b) => (a.data + a.hora_inicio).localeCompare(b.data + b.hora_inicio))[0];
+
+  UI.painel(ig.nome, `<div style="${UI.estiloIgreja(ig)}">
+    <div class="cartao" style="padding:0;overflow:hidden">
+      <div class="igreja-card"><div class="capa" style="height:180px;${ig.foto_url ? `background-image:url('${esc(ig.foto_url)}')` : `background:linear-gradient(135deg, ${cor}, ${UI.tom(cor, .7)})`}">${ig.foto_url ? "" : "⛪"}</div></div>
+      <div style="padding:16px;border-top:5px solid ${cor}">
+        <h2 style="margin:0;font-size:20px">${esc(ig.nome)}</h2>
+        ${ig.endereco ? `<p style="margin:4px 0 0;color:var(--texto-2)">📍 ${esc(ig.endereco)}</p>` : ""}
+        ${ig.maps_url ? `<a class="btn btn-bloco" style="margin-top:14px;background:${cor};color:#fff" href="${esc(ig.maps_url)}" target="_blank" rel="noopener">📍 Abrir no Maps</a>` : ""}
+      </div>
+    </div>
+    <div class="cartao"><h3>🕐 Horários</h3>
+      ${hs.map((h) => `<div class="det-horario"><span class="dia"></span><span style="flex:1"><b>${UI.descreverDia(h)}</b><br><small style="color:var(--texto-2)">${UI.hora(h.hora_inicio)}${h.hora_fim ? ` às ${UI.hora(h.hora_fim)}` : ""}</small></span></div>`).join("") || `<p style="margin:0;color:var(--texto-2)">Sem horários cadastrados.</p>`}
+    </div>
+    <div class="cartao"><h3>📅 Próximas datas</h3>
+      ${datas.slice(0, 6).map((d) => `<div class="cel"><div class="cel-data" style="background:var(--cor-claro);color:var(--cor)"><b>${d.ini.getDate()}</b><small>${UI.MESES_CURTOS[d.ini.getMonth()]}</small></div>
+        <div class="cel-info"><b>${esc(d.titulo)}</b><small>${UI.quando(d.ini)} · ${UI.hora(`${d.ini.getHours()}:${String(d.ini.getMinutes()).padStart(2, "0")}`)}</small>
+        ${d.tipo === "festa" ? `<div class="chips"><span class="chip ouro">🎉 Festa</span></div>` : d.tipo === "evento" ? `<div class="chips"><span class="chip" style="background:#ece4ff;color:#5b3fa8">⭐ Evento</span></div>` : ""}</div></div>`).join("") || `<p style="margin:0;color:var(--texto-2)">Nenhuma data nas próximas semanas.</p>`}
+    </div>
+    ${proxCel ? `<div class="cartao"><h3>🙋 Escalados na próxima (${UI.quando(inicioCel(proxCel))}, ${UI.hora(proxCel.hora_inicio)})</h3>
+      ${(proxCel.alocacoes || []).map((a) => `<div class="vaga ${ehMinha(a) ? "eu" : ""}">${fotoAloc(a)}<span class="vaga-nome"><b>${esc(nomeAloc(a))}</b></span></div>`).join("") || `<p style="margin:0;color:var(--texto-2)">Ainda sem pessoas escaladas.</p>`}
+    </div>` : ""}
+  </div>`);
+}
+
+/* ---------- Aniversários ---------- */
+const ehMeuAniversario = () => estado.eu?.aniversario === UI.hojeMMDD();
+const fraseAniversario = (nome) => (estado.config?.frase_aniversario || "Feliz aniversário, {nome}! 🎉 Que Deus abençoe sua vida com paz, saúde e muita alegria. Obrigado por fazer parte da Pastoral da Acolhida! 💙").replace(/\{nome\}/g, nome);
+function aniversariantesHoje() {
+  const hoje = UI.hojeMMDD(), lista = [];
+  for (const m of estado.pubs || []) if (m.aniversario === hoje && m.ativo && m.id !== estado.eu.id) lista.push({ nome: m.apelido, foto: m.foto_url });
+  for (const f of estado.filhos || []) if (f.aniversario === hoje) {
+    const pai = (estado.pubs || []).find((m) => m.id === f.responsavel_id);
+    lista.push({ nome: f.apelido, foto: null, de: pai ? `filho(a) de ${pai.apelido}` : "" });
+  }
+  return lista;
+}
+// Cardzinho no Início: "Hoje é aniversário de..."
+function aniversariantesHojeHTML() {
+  return aniversariantesHoje().map((p) => `<div class="aniv-card">
+    <div class="avatar sm" ${p.foto ? `style="background-image:url('${esc(p.foto)}')"` : ""}>${p.foto ? "" : UI.iniciais(p.nome)}</div>
+    <span>🎂 Hoje é aniversário de <b>${esc(p.nome)}</b>${p.de ? ` <small>(${esc(p.de)})</small>` : ""}! Mande seus parabéns no grupo 🎉</span></div>`).join("");
+}
+function editarAniversario(titulo, valor, salvar) {
+  UI.folha(`<h3>🎂 ${esc(titulo)}</h3><p class="sub">Só o dia e o mês. Aparece para a Pastoral no dia, para todos mandarem os parabéns.</p>
+    <div id="an">${UI.seletorAniversario(valor)}</div>
+    <button class="btn btn-primario btn-bloco" id="ok" style="margin-top:14px">Salvar</button>
+    ${valor ? `<button class="btn btn-fantasma btn-bloco btn-sm" id="tirar" style="margin-top:6px">Tirar aniversário</button>` : ""}`, {
+    aoAbrir: (f, fechar) => {
+      $("#ok", f).onclick = () => UI.carregando($("#ok", f), async () => {
+        const v = UI.lerAniversario($("#an", f));
+        if (v === null) return UI.aviso("Escolha o dia e o mês (ou deixe os dois em branco).", "erro");
+        try { await salvar(v); fechar(); UI.aviso("Aniversário salvo! 🎂", "ok"); }
+        catch (e) { UI.aviso(/aniversario/.test(e.message) ? "A coordenação ainda precisa atualizar o banco (etapa 8)." : e.message, "erro"); }
+      });
+      const t = $("#tirar", f);
+      if (t) t.onclick = async () => { try { await salvar(""); fechar(); } catch (e) { UI.aviso(e.message, "erro"); } };
+    }
+  });
 }
 
 /* ---------- ABA: PERFIL ---------- */
@@ -909,18 +1010,19 @@ function abaPerfil(el) {
   const eu = estado.eu;
   const item = (id, ico, t, s) => `<button class="item" id="${id}"><span class="ico">${ico}</span><span class="txt"><b>${t}</b><small>${s}</small></span><span class="seta">${ICONES.seta}</span></button>`;
   el.innerHTML = `<div class="entra-lista">
-    <section class="perfil-capa"><div class="perfil-linha">
+    <section class="perfil-capa ${ehMeuAniversario() ? "aniversario" : ""}"><div class="perfil-linha">
       <div class="avatar" id="av" ${eu.foto_url ? `style="background-image:url('${esc(eu.foto_url)}')"` : ""}>${eu.foto_url ? "" : UI.iniciais(eu.apelido)}</div>
-      <div style="min-width:0"><h1>${esc(eu.apelido)}</h1>
+      <div style="min-width:0"><h1>${esc(eu.apelido)}</h1>${ehMeuAniversario() ? `<p class="ola">🎂 Hoje é seu aniversário!</p>` : ""}
         <p class="ola" style="margin-top:2px">${esc(eu.nome_completo)}</p>
         <p class="ola">${esc(UI.telefoneBonito(eu.telefone))}</p></div>
-    </div></section>
+    </div>${ehMeuAniversario() ? `<p class="frase-aniv">${esc(fraseAniversario(eu.apelido))}</p>` : ""}</section>
     ${!eu.foto_url ? `<div class="alerta"><span class="ico">📸</span><span>Adicione sua foto para completar o perfil.</span><button class="btn btn-ouro btn-sm" id="por-foto">Adicionar</button></div>` : ""}
 
     <div class="cartao">
       ${item("aj-dados", "✏️", "Meus dados", "Apelido e foto")}
       ${item("aj-juntos", "🤝", "Servem juntos", eu.vinculo === "casal" ? "Casal" : eu.vinculo === "familia" ? "Família" : "Sirvo sozinho(a)")}
       ${item("aj-pastorais", "✝️", "Pastorais e movimentos", "EJC, ECC, JMV...")}
+      ${item("aj-aniv", "🎂", "Meu aniversário", eu.aniversario ? UI.aniversarioBonito(eu.aniversario) : "Opcional — para receber os parabéns")}
       ${item("aj-disp", "📍", "Onde e quando posso servir", "Igrejas, dias e preferências")}
     </div>
 
@@ -941,6 +1043,9 @@ function abaPerfil(el) {
   $("#aj-juntos", el).onclick = () => UI.painel("Servem juntos", `<div id="sj"></div>`, (p) =>
     montarServemJuntos($("#sj", p), { aoMudar: () => carregarDados().then(() => estado.aba === "perfil" && irPara("perfil")) }));
   $("#aj-pastorais", el).onclick = painelPastorais;
+  $("#aj-aniv", el).onclick = () => editarAniversario("Meu aniversário", eu.aniversario, async (v) => {
+    await API.atualizarEu(eu.id, { aniversario: v || null }); eu.aniversario = v || null; irPara("perfil");
+  });
   $("#aj-disp", el).onclick = painelDisponibilidade;
   $("#aj-corrigir", el).onclick = () => pedirAoCoordenador(
     `Olá! Sou ${eu.nome_completo} (${UI.telefoneBonito(eu.telefone)}) e preciso corrigir meus dados no app da Acolhida.\n\nO que precisa mudar: `);
@@ -982,9 +1087,10 @@ function trocarFoto() {
       const arq = await UI.escolherFoto(b.dataset.c === "1");
       if (!arq) return;
       fechar();
-      UI.aviso("Enviando foto...");
       try {
-        const blob = await UI.fotoParaWebp(arq);
+        const blob = await UI.recortar(arq, { forma: "circulo", titulo: "Sua foto" });
+        if (!blob) return;
+        UI.aviso("Enviando foto...");
         const url = await API.enviarFoto(blob);
         await API.atualizarEu(estado.eu.id, { foto_url: url });
         estado.eu.foto_url = url;
