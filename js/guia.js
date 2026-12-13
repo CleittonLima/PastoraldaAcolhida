@@ -16,6 +16,7 @@ window.GUIA = (() => {
     INSTALAR,
     { ico: "🔑", t: "Entrar e esqueci a senha",
       c: `<p>Você entra com seu <b>telefone</b> e a <b>senha de 6 números</b> que criou no cadastro.</p>
+        <p>Conta nova? Depois do cadastro, ela fica <b>aguardando a aprovação</b> da coordenação. Toque em <b>Verificar de novo</b> de vez em quando, ou abra o app mais tarde.</p>
         <p>Esqueceu? Na tela de entrar toque em <b>Esqueci minha senha</b>: abre o WhatsApp para falar com a coordenação, que cria uma senha nova para você.</p>` },
     { ico: "📍", t: "Onde e quando posso servir",
       c: `<p>Em <b>Perfil → Onde e quando posso servir</b>, marque as igrejas e horários.</p>
@@ -58,6 +59,10 @@ window.GUIA = (() => {
         <p>3. <b>Membros:</b> peça para todos se cadastrarem pelo app. Quem não tem celular, você cadastra em <b>Membros → + Novo</b>.</p>
         <p>4. <b>Escala:</b> gere, confira e publique.</p>` },
     INSTALAR,
+    { ico: "🆕", t: "Pedidos de entrada",
+      c: `<p>Quem cria a conta pelo app não entra direto: vê a tela <b>O que é ser Acolhida?</b> e fica aguardando em <b>Pedidos de entrada</b> (aparece uma bolinha no ☰).</p>
+        <p><b>✓ Aceitar</b> — a pessoa passa a usar o app normalmente.<br><b>✕ Recusar</b> — a conta é apagada (com o mesmo número ela pode tentar de novo).<br><b>🔒 Bloquear</b> — ela vê só "Seu acesso ao app não está liberado" e não consegue criar outra conta com o número. Dá para desbloquear depois.</p>
+        <p>Quem você já tinha cadastrado em <b>Membros</b> entra direto, sem precisar de aprovação. O texto da tela de espera muda em <b>Configurações</b>.</p>` },
     { ico: "👥", t: "Membros, casais e famílias",
       c: `<p>Toque num membro para abrir a ficha: editar dados e foto, ligar o casal, ver as presenças, marcar como inativo ou apagar.</p>
         <p>Quem você cadastrou sem app pode criar a conta depois com o <b>mesmo telefone</b> — fica tudo ligado.</p>

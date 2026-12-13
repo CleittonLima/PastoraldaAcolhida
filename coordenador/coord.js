@@ -160,7 +160,7 @@ function telaNovaSenha() {
    ESTRUTURA (menu lateral)
    --------------------------------------------------------------------- */
 const SECOES = [
-  ["painel", "📊", "Painel"], ["escala", "🗓️", "Escala"], ["membros", "👥", "Membros"], ["assiduidade", "📈", "Assiduidade"], ["aniversarios", "🎂", "Aniversariantes"],
+  ["painel", "📊", "Painel"], ["pedidos", "🆕", "Pedidos de entrada"], ["escala", "🗓️", "Escala"], ["membros", "👥", "Membros"], ["assiduidade", "📈", "Assiduidade"], ["aniversarios", "🎂", "Aniversariantes"],
   ["igrejas", "⛪", "Igrejas"], ["eventos", "🎉", "Eventos e festas"], ["historico", "🕘", "Histórico"], ["config", "⚙️", "Configurações"], ["guia", "❓", "Guia do coordenador"]
 ];
 
@@ -206,7 +206,11 @@ async function carregar() {
       q(sb.from("horario_excecoes").select("*").gte("data", hojeISO()).order("data")),
       q(sb.from("eventos").select("*").order("data").order("hora_inicio"))
     ]);
-    Object.assign(E, { config: cfg, membros, grupos, dependentes: deps, pastorais: past, disp, igrejas, excecoes: exc, eventos: evs });
+    // Membros = aprovados. Quem aguarda ou foi bloqueado fica em "Pedidos de entrada".
+    const aprov = membros.filter((m) => !m.status || m.status === "aprovado");
+    const ids = new Set(aprov.map((m) => m.id));
+    E.pedidos = membros.filter((m) => m.status && m.status !== "aprovado");
+    Object.assign(E, { config: cfg, membros: aprov, grupos, dependentes: deps.filter((d) => ids.has(d.responsavel_id)), pastorais: past, disp, igrejas, excecoes: exc, eventos: evs });
   } catch (e) { UI.aviso(e.message, "erro"); }
 }
 
@@ -217,10 +221,18 @@ function ir(secao) {
   const el = $("#secao");
   el.innerHTML = `<div class="aba" id="sec"></div>`;
   window.scrollTo({ top: 0 });
-  ({ painel: secPainel, membros: secMembros, igrejas: secIgrejas, eventos: secEventos, assiduidade: secAssiduidade, aniversarios: secAniversarios, guia: (el) => { el.innerHTML = `<p class="sub" style="margin:0 0 14px">Tudo o que o coordenador precisa saber. Toque num tema para abrir.</p><div style="max-width:760px">${GUIA.html(GUIA.COORD)}</div>`; },
+  atualizarContadorPedidos();
+  ({ painel: secPainel, pedidos: secPedidos, membros: secMembros, igrejas: secIgrejas, eventos: secEventos, assiduidade: secAssiduidade, aniversarios: secAniversarios, guia: (el) => { el.innerHTML = `<p class="sub" style="margin:0 0 14px">Tudo o que o coordenador precisa saber. Toque num tema para abrir.</p><div style="max-width:760px">${GUIA.html(GUIA.COORD)}</div>`; },
      escala: secEscala, historico: secHistorico, config: secConfig })[secao]($("#sec"));
 }
 const recarregarSecao = async () => { await carregar(); ir(E.secao); };
+
+// Textos da tela de espera (vazio ou igual ao padrão → guarda null e usa o padrão)
+function textosEspera(el) {
+  const v = (id, padrao) => { const t = $(id, el).value.trim(); return t && t !== padrao ? t : null; };
+  return { espera_titulo: v("#c-esp-tit", UI.ESPERA.titulo), espera_texto: v("#c-esp-txt", UI.ESPERA.texto),
+           espera_rodape: v("#c-esp-rod", UI.ESPERA.rodape), msg_bloqueado: v("#c-bloq", UI.ESPERA.bloqueado) };
+}
 
 /* ---------- Ajudantes de membros ---------- */
 const membro = (id) => E.membros.find((m) => m.id === id);
@@ -255,6 +267,7 @@ function secPainel(el) {
       <div class="numero verde"><span class="i">⛪</span><b>${E.igrejas.filter((i) => i.ativa).length}</b><small>Igrejas ativas</small></div>
       <div class="numero vinho"><span class="i">⏸️</span><b>${E.membros.length - ativos.length}</b><small>Inativos</small></div>
     </div>
+    ${pedidosAguardando().length ? alerta("🆕", `<b>${pedidosAguardando().length}</b> pessoa(s) pediram para entrar na Acolhida.`, `<button class="btn btn-ouro btn-sm" data-ir="pedidos">Ver</button>`, "vinho") : ""}
     ${igSemHorario.length ? alerta("⛪", `${igSemHorario.length} igreja(s) sem horário: ${igSemHorario.map((i) => esc(i.nome)).join(", ")}`, `<button class="btn btn-ouro btn-sm" data-ir="igrejas">Ver</button>`, "vinho") : ""}
     ${semDisp.length ? alerta("📍", `${semDisp.length} membro(s) ativo(s) ainda não marcaram onde podem servir.`, `<button class="btn btn-ouro btn-sm" data-f="semdisp">Ver</button>`) : ""}
     ${semFoto.length ? alerta("📸", `${semFoto.length} membro(s) sem foto.`, `<button class="btn btn-ouro btn-sm" data-f="semfoto">Ver</button>`) : ""}
@@ -874,6 +887,14 @@ async function secConfig(el) {
           <div class="exemplo">💡 <b>Exemplo:</b> missa às 19h com <b>60</b> minutos → o app entende que ela acaba às 20h. Nessa hora: o dia vai para "Já passaram", libera o "Você foi?" e a próxima data daquela igreja avança. Missas com término cadastrado usam o próprio término.</div></div>
       </div>
     </div>
+    <div class="cartao"><h3>🆕 Tela de quem está aguardando aprovação</h3>
+      <p class="dica" style="margin:-6px 4px 14px">Quem cria a conta vê essa tela até você aceitar em <b>Pedidos de entrada</b>. Para destacar, use <b>*negrito*</b>; linha começando com <b>-</b> vira item da lista; linha em branco separa parágrafos.</p>
+      <div class="campo"><label>Título</label><div class="entrada-campo"><input id="c-esp-tit" maxlength="60" value="${esc(c.espera_titulo || UI.ESPERA.titulo)}"></div></div>
+      <div class="campo"><label>Texto sobre o que é ser Acolhida</label><div class="entrada-campo" style="padding:8px 12px"><textarea id="c-esp-txt" rows="11" style="width:100%;border:0;outline:0;resize:vertical;font:inherit;background:transparent">${esc(c.espera_texto || UI.ESPERA.texto)}</textarea></div></div>
+      <div class="campo"><label>Aviso de aguardando</label><div class="entrada-campo" style="padding:8px 12px"><textarea id="c-esp-rod" rows="3" style="width:100%;border:0;outline:0;resize:vertical;font:inherit;background:transparent">${esc(c.espera_rodape || UI.ESPERA.rodape)}</textarea></div></div>
+      <div class="campo"><label>Mensagem para quem foi bloqueado</label><div class="entrada-campo" style="padding:8px 12px"><textarea id="c-bloq" rows="2" style="width:100%;border:0;outline:0;resize:vertical;font:inherit;background:transparent">${esc(c.msg_bloqueado || UI.ESPERA.bloqueado)}</textarea></div></div>
+      <div class="acoes" style="flex-wrap:wrap"><button class="btn btn-claro btn-sm" id="ver-espera" type="button">👀 Ver como fica</button><button class="btn btn-fantasma btn-sm" id="padrao-espera" type="button">Voltar ao texto padrão</button></div>
+    </div>
     <button class="btn btn-primario btn-bloco" id="salvar" style="margin-bottom:14px">Salvar configurações</button>
 
     <div class="grade-2" id="minha">
@@ -931,11 +952,18 @@ async function secConfig(el) {
       frase_rodape: $("#c-frase", el).value.trim() || null,
       paroquia_nome: $("#c-paroquia", el).value.trim() || "Paróquia Nossa Senhora do Rosário", link_grupo: grupo || null, whatsapp_coordenador: wpp ? "55" + wpp : null, contatos: lista,
       limite_mensal: Math.max(1, parseInt($("#c-lim", el).value, 10) || 2), duracao_padrao_min: Math.max(30, parseInt($("#c-dur", el).value, 10) || 90),
+      ...textosEspera(el),
       atualizado_em: new Date().toISOString()
     };
     try { await q(sb.from("config").update(dados).eq("id", 1)); registrar("Configurações alteradas"); UI.aviso("Configurações salvas!", "ok"); await carregar(); abrirPainel(); }
-    catch (e) { UI.aviso(/contatos/.test(e.message) ? "Rode o arquivo banco/etapa7b_contatos.sql no Supabase primeiro." : /paroquia/.test(e.message) ? "Rode o arquivo banco/etapa4c_paroquia.sql no Supabase primeiro." : e.message, "erro"); }
+    catch (e) { UI.aviso(/espera|bloqueado/.test(e.message) ? "Rode o arquivo banco/etapa10_aprovacao.sql no Supabase primeiro." : /contatos/.test(e.message) ? "Rode o arquivo banco/etapa7b_contatos.sql no Supabase primeiro." : /paroquia/.test(e.message) ? "Rode o arquivo banco/etapa4c_paroquia.sql no Supabase primeiro." : e.message, "erro"); }
   });
+  $("#ver-espera", el).onclick = () => previaTelaEspera({ ...E.config, ...textosEspera(el) });
+  $("#padrao-espera", el).onclick = () => {
+    $("#c-esp-tit", el).value = UI.ESPERA.titulo; $("#c-esp-txt", el).value = UI.ESPERA.texto;
+    $("#c-esp-rod", el).value = UI.ESPERA.rodape; $("#c-bloq", el).value = UI.ESPERA.bloqueado;
+    UI.aviso("Textos padrão colocados. Toque em Salvar configurações para guardar.");
+  };
   $("#trocar-logo", el).onclick = async () => {
     const arq = await UI.escolherFoto(false); if (!arq) return;
     try {

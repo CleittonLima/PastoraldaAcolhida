@@ -31,7 +31,7 @@ async function iniciar() {
   if (u) {
     try {
       estado.eu = await API.eu();
-      if (estado.eu) { telaBoasVindas(); tirarSplash(); return; }
+      if (estado.eu) { if (!portaria()) telaBoasVindas(); tirarSplash(); return; }
       // logado mas sem cadastro de membro (ex.: conta do coordenador)
       await API.sair();
     } catch (e) { UI.aviso(e.message, "erro"); }
@@ -124,7 +124,7 @@ function telaEntrar() {
       await API.entrar("55" + UI.soNumeros(tel.value), pin.valor());
       estado.eu = await API.eu();
       if (!estado.eu) { await API.sair(); throw new Error("Essa conta não é de membro. Coordenador entra pelo link do coordenador."); }
-      await abrirApp();
+      if (!portaria()) await abrirApp();
     } catch (e) { UI.aviso(e.message, "erro"); pin.limpar(); }
   });
   $("#entrar").onclick = fazerLogin;
@@ -268,13 +268,13 @@ function telaCadastro() {
       };
       $("#camera").onclick = () => pegar(true);
       $("#galeria").onclick = () => pegar(false);
-      $("#depois").onclick = avancar;
+      $("#depois").onclick = depoisDaFoto;
       $("#seguir").onclick = () => UI.carregando($("#seguir"), async () => {
         try {
           const url = await API.enviarFoto(dados.foto);
           await API.atualizarEu(estado.eu.id, { foto_url: url });
           estado.eu.foto_url = url;
-          avancar();
+          depoisDaFoto();
         } catch (e) { UI.aviso(e.message, "erro"); }
       });
     }
@@ -293,7 +293,44 @@ function telaCadastro() {
 
   function avancar() { passo++; render(); }
   function voltar() { passo--; voltando = true; render(); }
+  // Quem ainda vai ser aprovado vê a tela de espera; o "servem juntos" fica para depois
+  function depoisDaFoto() { if (!portaria()) avancar(); }
   render();
+}
+
+/* ---------------------------------------------------------------------
+   PORTARIA: só usa o app quem a coordenação aprovou
+   (a trava de verdade está no banco; isto só mostra a tela certa)
+   --------------------------------------------------------------------- */
+function portaria() {
+  const st = estado.eu?.status || "aprovado";
+  if (st === "pendente") { telaEspera(); return true; }
+  if (st === "bloqueado") { telaBloqueado(); return true; }
+  return false;
+}
+function telaEspera() {
+  raiz.innerHTML = UI.esperaHTML({ config: estado.config, nome: estado.eu?.apelido, logo: logo() });
+  window.scrollTo({ top: 0 });
+  $("#esp-ver").onclick = () => UI.carregando($("#esp-ver"), async () => {
+    try {
+      estado.config = (await API.config()) || estado.config;
+      estado.eu = await API.eu();
+      if (!estado.eu) { await API.sair(); UI.aviso("Seu cadastro não foi aceito. Fale com a coordenação se tiver dúvida."); return telaEntrar(); }
+      if (estado.eu.status === "aprovado") { UI.aviso(`Seu cadastro foi aprovado! Bem-vindo(a) à ${nomeSistema()} 🎉`, "ok"); return abrirApp(); }
+      if (estado.eu.status === "bloqueado") return telaBloqueado();
+      UI.aviso("Ainda aguardando a aprovação da coordenação.");
+    } catch (e) { UI.aviso(e.message, "erro"); }
+  });
+  $("#esp-sair").onclick = sairDaConta;
+}
+function telaBloqueado() {
+  raiz.innerHTML = UI.esperaHTML({ config: estado.config, logo: logo(), bloqueado: true });
+  window.scrollTo({ top: 0 });
+  $("#esp-sair").onclick = sairDaConta;
+}
+async function sairDaConta() {
+  try { await API.sair(); } catch (e) { }
+  estado.eu = null; telaEntrar();
 }
 
 /* ---------------------------------------------------------------------

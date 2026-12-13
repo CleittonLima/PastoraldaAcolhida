@@ -318,6 +318,50 @@ const UI = (() => {
   const aniversarioBonito = (v) => (v ? `${+v.slice(3)} de ${MESES_N[+v.slice(0, 2) - 1]}` : "");
   const hojeMMDD = () => { const d = new Date(); return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
+  // ---------- Tela de espera (aprovação de entrada) ----------
+  const ESPERA = {
+    titulo: "O que é ser Acolhida?",
+    texto: "A Pastoral da Acolhida é o primeiro sorriso da Igreja. Somos nós que recebemos cada pessoa na porta, com carinho, para que todos se sintam em casa na casa do Pai.\n\n*Ser Acolhida é:*\n- Receber cada pessoa com alegria, respeito e atenção, como o próprio Cristo acolhe\n- Ter compromisso com a escala: quem não pode ir, troca com alguém\n- Chegar antes da celebração e ajudar no que for preciso\n- Participar da vida da comunidade, das reuniões e das formações\n\nAcolher é amar com gestos simples: um bom-dia, um sorriso, um lugar oferecido. 💙",
+    rodape: "Seu cadastro foi recebido e está aguardando a aprovação da coordenação. Assim que for aprovado, você já consegue entrar no app.",
+    bloqueado: "Seu acesso ao app não está liberado.",
+  };
+  // Texto simples → HTML: linha em branco separa parágrafos, "- " vira item, *assim* vira negrito
+  function textoRico(t) {
+    const neg = (x) => esc(x).replace(/\*([^*\n]+)\*/g, "<b>$1</b>");
+    return String(t || "").trim().split(/\n\s*\n/).map((bloco) => {
+      const linhas = bloco.split("\n").map((l) => l.trim()).filter(Boolean);
+      let html = "", lista = [];
+      const fecha = () => { if (lista.length) { html += `<ul>${lista.map((i) => `<li>${neg(i)}</li>`).join("")}</ul>`; lista = []; } };
+      linhas.forEach((l) => { const m = l.match(/^[-•]\s*(.+)/); if (m) lista.push(m[1]); else { fecha(); html += `<p>${neg(l)}</p>`; } });
+      fecha();
+      return html;
+    }).join("");
+  }
+  function esperaHTML({ config = {}, nome = "", logo = "", bloqueado = false, previa = false } = {}) {
+    const c = config || {};
+    const paroquia = c.paroquia_nome || "Paróquia Nossa Senhora do Rosário";
+    const marca = c.paroquia_logo_url ? `<img src="${esc(c.paroquia_logo_url)}" alt="">` : `<span class="emoji">⛪</span>`;
+    const rodape = `<div class="bv-paroquia espera-paroquia">${marca}<span>${esc(paroquia)}</span></div>`;
+    if (bloqueado) return `<div class="espera bloqueada ${previa ? "previa" : ""}"><div class="espera-miolo">
+        <img class="espera-logo" src="${esc(logo)}" alt="">
+        <div class="espera-cadeado">🔒</div>
+        <p class="espera-msg-bloq">${esc(c.msg_bloqueado || ESPERA.bloqueado)}</p>
+        ${previa ? "" : `<button class="btn espera-btn-sair" id="esp-sair">Sair</button>`}
+      </div>${rodape}</div>`;
+    return `<div class="espera ${previa ? "previa" : ""}"><div class="espera-miolo">
+        <img class="espera-logo" src="${esc(logo)}" alt="">
+        ${nome ? `<p class="espera-oi">Olá, ${esc(nome)}! 👋</p>` : ""}
+        <h1 class="espera-titulo">${esc(c.espera_titulo || ESPERA.titulo)}</h1>
+        <div class="espera-texto">${textoRico(c.espera_texto || ESPERA.texto)}</div>
+        <div class="espera-status">
+          <div class="espera-status-topo"><span class="espera-relogio">⏳</span><b>Aguardando aprovação</b></div>
+          <p>${esc(c.espera_rodape || ESPERA.rodape)}</p>
+        </div>
+        ${previa ? "" : `<button class="btn btn-ouro espera-btn" id="esp-ver">Verificar de novo</button>
+        <button class="link-coord espera-sair" id="esp-sair">Sair</button>`}
+      </div>${rodape}</div>`;
+  }
+
   // ---------- Datas ----------
   const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
   const DIAS_CURTOS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -396,7 +440,7 @@ const UI = (() => {
 
   return { proximas, horarioNoDia, descreverDia, descreverHorario, ORDINAIS, $, $$, esc, iniciais, aviso, carregando, folha, confirmar, painel,
     soNumeros, mascaraHora, lerHora, formatarTelefone, telefoneBonito, mascaraTelefone, telefoneValido,
-    pin, escolherFoto, fotoParaWebp, recortar, seletorAniversario, lerAniversario, aniversarioBonito, hojeMMDD, corIgreja, tom, corClara, estiloIgreja, icoIgreja, DIAS, DIAS_CURTOS, MESES, MESES_CURTOS, hora, isoData, quando };
+    ESPERA, textoRico, esperaHTML, pin, escolherFoto, fotoParaWebp, recortar, seletorAniversario, lerAniversario, aniversarioBonito, hojeMMDD, corIgreja, tom, corClara, estiloIgreja, icoIgreja, DIAS, DIAS_CURTOS, MESES, MESES_CURTOS, hora, isoData, quando };
 })();
 
 /* Ícones (SVG simples, sem bibliotecas) */

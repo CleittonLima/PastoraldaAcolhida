@@ -9,8 +9,8 @@ hospedado no GitHub Pages.
 > coordenador no menu **❓ Guia do coordenador**. Para mudar algum texto, edite `js/guia.js`.
 
 ## ✅ Para você agora (quem já tem o app rodando)
-1. No Supabase → SQL Editor, rode **`banco/etapa9_revisao_final.sql`** (reforço de segurança).
-2. Envie os arquivos para o GitHub (a versão já está em `acolhida-v23`).
+1. No Supabase → SQL Editor, rode **`banco/etapa9_revisao_final.sql`** (se ainda não rodou) e **`banco/etapa10_aprovacao.sql`**.
+2. Envie os arquivos para o GitHub (a versão já está em `acolhida-v24`).
 3. Feche e abra o app no celular.
 
 ## 🆕 Instalar do zero (outra paróquia ou novo projeto Supabase)
@@ -18,7 +18,7 @@ hospedado no GitHub Pages.
 2. No SQL Editor rode, nesta ordem:
    1. `banco/etapa1_supabase.sql`
    2. `banco/etapa1_ajuste_permissoes.sql`
-   3. `banco/ATUALIZAR_etapas_4_e_5.sql` (inclui todas as etapas seguintes, até a 9)
+   3. `banco/ATUALIZAR_etapas_4_e_5.sql` (inclui todas as etapas seguintes, até a 10)
 3. Crie o login do coordenador em **Authentication → Users → Add user** (e-mail e senha) e depois rode `banco/COORDENADORES_adicionar_ou_remover.sql` com o nome e o e-mail dele.
 4. Em `js/config.js`, coloque a URL do projeto e a chave **publishable** (nunca a `service_role`).
 5. Publique no GitHub Pages (abaixo), entre na área do coordenador e siga o **Guia do coordenador → Primeiros passos**.
@@ -31,7 +31,7 @@ hospedado no GitHub Pages.
 - `js/api.js` — conversa com o banco · `js/app.js` — telas do membro
 - `js/gerador.js` — o gerador de escala (rodízio) · `js/pdf.js` — PDF, imagem da escala e cartão de aniversário
 - `js/guia.js` — textos dos guias de uso · `js/brasao64.js` — logo embutida no PDF
-- `coordenador/coord.js` e `coordenador/escala.js` — telas da coordenação
+- `coordenador/coord.js`, `coordenador/escala.js` e `coordenador/pedidos.js` — telas da coordenação
 - `vendor/` — bibliotecas guardadas no próprio app (funciona offline)
 - `sw.js` e `manifest.json` — o que transforma o site em app instalável
 - `banco/` — todos os scripts SQL
@@ -58,6 +58,13 @@ No GitHub, os nomes dos arquivos diferenciam maiúsculas e minúsculas (`brasao.
 - Reforço de segurança: as funções do banco só podem ser chamadas por quem está logado (`etapa9_revisao_final.sql`).
 - O script `ATUALIZAR_etapas_4_e_5.sql` corrigido para poder ser rodado várias vezes.
 - Revisão de todas as telas no celular (360px) e no computador.
+
+## Etapa 10 — Aprovação de entrada
+- Quem cria a conta pelo app vê a tela **O que é ser Acolhida?** e fica aguardando. Não vê escala, igrejas nem membros (a trava está no banco).
+- Coordenação → **🆕 Pedidos de entrada**: **Aceitar**, **Recusar** (apaga a conta; a pessoa pode tentar de novo) ou **Bloquear** (vê só "Seu acesso ao app não está liberado" e não cria outra conta com o número). Bloqueados podem ser desbloqueados.
+- Bolinha no ☰ e aviso no Painel quando há pedidos.
+- Textos da tela de espera e de bloqueio editáveis em **Configurações** (com prévia).
+- Quem já estava cadastrado continua aprovado; quem a coordenação cadastrou antes (mesmo telefone) entra direto.
 
 ---
 # Histórico das etapas
