@@ -702,3 +702,7 @@ a { color: var(--azul-700); }
 .espera-msg-bloq { margin: 0 0 24px; font-size: 16px; line-height: 1.55; color: #eef2fb; max-width: 320px; }
 .espera-btn-sair { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.25); min-width: 160px; }
 .espera-paroquia { justify-content: center; animation: none; }
+
+/* Atalho para o painel do coordenador (boas-vindas) — sem animação de entrada */
+.bv-coord { margin-top: 14px; min-height: 44px; padding: 0 18px; background: rgba(255,255,255,.12); color: #fff;
+  border: 1px solid rgba(255,255,255,.28); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }

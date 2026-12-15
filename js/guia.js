@@ -96,6 +96,11 @@ window.GUIA = (() => {
     { ico: "🧹", t: "Limpeza automática",
       c: `<p>Para o app continuar leve, ao gerar um mês o sistema apaga as escalas de mais de um mês antes (ex.: gerar fevereiro apaga dezembro). As <b>presenças ficam guardadas</b> na assiduidade.</p>
         <p>O <b>Histórico</b> guarda o que a coordenação fez nos últimos 7 dias.</p>` },
+    { ico: "🔀", t: "Ir do perfil para o painel (e voltar)",
+      c: `<p>Se você também é membro, dá para alternar sem sair da conta nem digitar a senha de novo:</p>
+        <p>• No app do membro: botão <b>🔐 Painel do coordenador</b> na tela de boas-vindas, ou em <b>Perfil → Painel do coordenador</b>.<br>
+        • No painel: menu ☰ → <b>📱 Ir para o meu perfil</b>, que abre o app já por dentro.</p>
+        <p>As contas continuam separadas (membro entra com telefone, coordenador com e-mail). O atalho só aparece no celular onde alguém já entrou como coordenador. O <b>Sair</b> do painel tira só a sessão da coordenação; o perfil de membro continua aberto.</p>` },
     { ico: "🛡️", t: "Coordenadores e segurança",
       c: `<p>Para adicionar ou tirar um coordenador, use o arquivo <b>banco/COORDENADORES_adicionar_ou_remover.sql</b> no Supabase (instruções dentro dele).</p>
         <p>Troque sua senha em <b>Configurações → Minha conta</b>. Nunca compartilhe a chave <b>service_role</b> do Supabase.</p>` },

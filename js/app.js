@@ -31,7 +31,12 @@ async function iniciar() {
   if (u) {
     try {
       estado.eu = await API.eu();
-      if (estado.eu) { if (!portaria()) telaBoasVindas(); tirarSplash(); return; }
+      if (estado.eu) {
+        const direto = location.hash === "#app";          // veio do painel do coordenador
+        if (direto) history.replaceState(null, "", location.pathname + location.search);
+        if (!portaria()) { if (direto) await abrirApp(); else telaBoasVindas(); }
+        tirarSplash(); return;
+      }
       // logado mas sem cadastro de membro (ex.: conta do coordenador)
       await API.sair();
     } catch (e) { UI.aviso(e.message, "erro"); }
@@ -68,11 +73,19 @@ function telaBoasVindas() {
       <p class="bv-sub">${esc(nomeSistema())}</p>
       <button class="btn btn-ouro bv-btn" id="bv-entrar">Entrar no meu perfil →</button>
       <button class="link-coord bv-sair" id="bv-sair">Não é você? Sair</button>
+      ${ehAparelhoDeCoordenador() ? `<a class="btn bv-coord" href="coordenador/index.html">🔐 Painel do coordenador</a>` : ""}
     </div>
     ${paroquiaHTML()}
   </div>`;
   $("#bv-entrar").onclick = () => UI.carregando($("#bv-entrar"), () => abrirApp());
   $("#bv-sair").onclick = async () => { await API.sair(); estado.eu = null; telaEntrar(); };
+}
+
+// Atalho para o painel: só no aparelho onde alguém já entrou como coordenador.
+// As contas e sessões continuam separadas (membro = telefone, coordenador = e-mail).
+function ehAparelhoDeCoordenador() {
+  try { return !!(localStorage.getItem("acolhida-coord-sessao") || localStorage.getItem("acolhida-coord-email")); }
+  catch (e) { return false; }
 }
 
 /* ---------------------------------------------------------------------
@@ -1073,6 +1086,7 @@ function abaPerfil(el) {
       ${item("aj-guia", "❓", "Como usar o app", "Dúvidas? Está tudo explicado aqui")}
       ${estado.config?.link_grupo ? `<a class="item" href="${esc(estado.config.link_grupo)}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><span class="ico">💬</span><span class="txt"><b>Grupo da Pastoral</b><small>Abrir no WhatsApp</small></span><span class="seta">${ICONES.seta}</span></a>` : ""}
       <button class="item" id="sair"><span class="ico" style="background:var(--vinho-100);color:var(--vinho)">${ICONES.sair}</span><span class="txt"><b style="color:var(--vinho)">Sair</b></span></button>
+      ${ehAparelhoDeCoordenador() ? `<a class="item" href="coordenador/index.html" style="text-decoration:none;color:inherit"><span class="ico">🔐</span><span class="txt"><b>Painel do coordenador</b><small>Entra na área da coordenação</small></span><span class="seta">${ICONES.seta}</span></a>` : ""}
     </div>
     ${rodape()}
   </div>`;

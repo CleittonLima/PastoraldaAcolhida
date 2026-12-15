@@ -171,6 +171,7 @@ async function abrirPainel() {
       ${SECOES.map(([id, i, t]) => `<button class="menu-item" data-s="${id}"><span class="i">${i}</span>${t}</button>`).join("")}
       <div class="rodape-lateral">
         <div class="quem">Logado como <b>${esc(E.nome)}</b></div>
+        <a class="menu-item" id="ir-perfil" href="../index.html#app"><span class="i">📱</span>Ir para o meu perfil</a>
         <button class="menu-item" id="sair"><span class="i">🚪</span>Sair</button>
       </div>
     </aside>
@@ -184,7 +185,7 @@ async function abrirPainel() {
   $("#cortina").onclick = () => menu(false);
   $$(".lateral [data-s]").forEach((b) => (b.onclick = () => { menu(false); ir(b.dataset.s); }));
   $("#sair").onclick = async () => {
-    if (!(await UI.confirmar("Sair da coordenação?", "Vai precisar da senha para entrar de novo.", "Sair", "btn-perigo"))) return;
+    if (!(await UI.confirmar("Sair da coordenação?", "Sai só da área da coordenação. Se você também usa o app como membro, seu perfil continua aberto. Para voltar aqui, vai precisar da senha.", "Sair", "btn-perigo"))) return;
     await API.sair(); telaLogin();
   };
   window.addEventListener("scroll", () => $("#topo")?.classList.toggle("rolou", scrollY > 4), { passive: true });

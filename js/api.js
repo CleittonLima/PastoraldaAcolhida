@@ -45,7 +45,7 @@ const API = (() => {
     }
     return data;
   }
-  const sair = () => sb.auth.signOut();
+  const sair = () => sb.auth.signOut({ scope: "local" });   // sai só neste aparelho e só desta conta
   async function usuario() {
     const { data } = await sb.auth.getSession();
     return data.session?.user || null;
